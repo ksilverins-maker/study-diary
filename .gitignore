@@ -1,0 +1,4 @@
+node_modules/
+src/.merged.js
+*-debug.log
+.firebase/

@@ -1,0 +1,23 @@
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const today=()=>ymd(new Date());
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const won=n=>n.toLocaleString('ko-KR')+'원';
+const hm=m=>{m=Math.round(m||0);const h=Math.floor(m/60),r=m%60;return h?(r?`${h}시간 ${r}분`:`${h}시간`):`${r}분`};
+const hShort=m=>m>=60?(Math.round(m/6)/10)+'h':(m?m+'m':'');
+const WD=['일','월','화','수','목','금','토'];
+const MOODS=['너무 힘들었다','내일은 더 열심히','뿌듯한 하루','그럭저럭 괜찮았다','집중이 안 됐다'];
+const DEF={wakeBy:'07:00',studyMin:360,weekMin:0,monthMin:0,planAll:true,missFine:false};
+const RDEF={fWake:1000,fWake10:500,fStudy:1000,fPlan:1000,fMiss:3000,fWeek:1000,fMonth:1000,passes:2};
+const FM=[['f-wake','fWake'],['f-wake10','fWake10'],['f-study','fStudy'],['f-plan','fPlan'],['f-miss','fMiss'],['f-week','fWeek'],['f-month','fMonth'],['f-pass','passes']];
+const r10=x=>Math.round(x/10)*10;
+const mins=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};
+const shortWon=a=>a>=10000?(Math.round(a/1000)/10)+'만':a>=1000?(Math.round(a/100)/10)+'천':a+'원';
+const wkStart=s=>addD(s,-((pd(s).getDay()+6)%7));
+const monthEnd=s=>{const x=pd(s);return ymd(new Date(x.getFullYear(),x.getMonth()+1,0))};
+const sum=f=>f.reduce((n,x)=>n+x.a,0);
+const fmtD=s=>{const x=pd(s);return `${x.getMonth()+1}월 ${x.getDate()}일 (${WD[x.getDay()]})`};
+

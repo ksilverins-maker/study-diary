@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>공부 인증 다이어리</title>
+<meta name="description" content="매일 기상 시간, 계획, 공부 시간을 기록하고 친구와 서로 응원하는 공부 인증 다이어리">
+<meta name="theme-color" content="#dbe9fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1524" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="공부 인증">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+<script src="app.js" defer></script>
+</head><body>
+<div class="view on loading" id="v-load">불러오는 중…</div>
+
+
+<!-- 로그인 · 가입 -->
+<section class="view" id="v-auth">
+  <p class="hd"></p>
+  <div class="mid" style="flex:0;padding-block:6vh 22px">
+    <h1 class="title" style="font-size:clamp(40px,11vw,56px)">공부 인증</h1>
+    <p class="date" style="font-size:16px">매일 기록하고, 친구와 서로 응원해요</p>
+  </div>
+  <div class="jbox">
+    <div class="card">
+      <div class="tabs2" role="tablist"><button role="tab" id="t-in" aria-selected="true">로그인</button><button role="tab" id="t-up" aria-selected="false">가입하기</button></div>
+      <form id="authf">
+        <label id="l-nick" hidden>이름<input type="text" id="a-nick" maxlength="12" placeholder="친구에게 보일 이름 (예: 김경은)" autocomplete="nickname"></label>
+        <label>이메일<input type="email" id="a-mail" maxlength="80" autocomplete="email" autocapitalize="off" spellcheck="false" inputmode="email"></label>
+        <label>비밀번호<input type="password" id="a-pw" minlength="6" autocomplete="current-password" placeholder="6자 이상"></label>
+        <p class="msg bad" id="a-msg"></p>
+        <button class="go" type="submit" id="a-go" style="width:100%;margin-top:16px;min-height:52px;font-size:17px">로그인</button>
+        <p style="text-align:center;margin:10px 0 0"><button type="button" class="linkbtn" id="a-reset">비밀번호를 잊었어요</button></p>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- 이름 만들기 (가입 중 끊겼을 때) -->
+<section class="view" id="v-join">
+  <div class="mid" style="flex:0;padding-block:8vh 22px"><h1 class="title" style="font-size:clamp(34px,9vw,46px)">거의 다 됐어요</h1><p class="date" style="font-size:16px">친구에게 보일 이름을 정해 주세요</p></div>
+  <form class="jbox" id="joinf"><div class="card"><label>이름<input type="text" id="j-nick" maxlength="12" placeholder="예: 김경은"></label><p class="msg bad" id="j-msg"></p><button class="go" type="submit" style="width:100%;margin-top:16px;min-height:52px;font-size:17px">시작하기</button></div></form>
+</section>
+
+<!-- 메인 -->
+<section class="view" id="v-home">
+  <p class="hd" id="h-date"></p>
+  <div class="mid">
+    <button class="tagline" data-go="goals" id="ddt">디데이를 정해 주세요</button>
+    <h1 class="title num" id="ddn">D-?</h1>
+    <p class="date" id="ddd">설정에서 시험 날짜를 넣을 수 있어요</p>
+  </div>
+  <div class="tc">
+    <div class="ring"><svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="32" fill="none" stroke="var(--soft)" stroke-width="8"/><circle id="rg" cx="38" cy="38" r="32" fill="none" stroke="var(--btn)" stroke-width="8" stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="201"/></svg><b id="rgp">0%</b></div>
+    <div><h2 id="tc-h">오늘 공부 <span>0분</span></h2><p class="hres" id="hres"></p></div>
+  </div>
+  <div class="acts">
+    <button class="btn main" data-go="record" data-today="1"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></span><span id="h-go">오늘 기록하기</span></button>
+    <button class="btn" data-go="calendar"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span><span>내 달력<small>날짜별 기록</small></span></button>
+    <button class="btn" data-go="stats"><span class="ic p"><svg class="ico" viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg></span><span>공부 · 벌금<small id="h-fine">누적 현황</small></span></button>
+    <button class="btn" data-go="friends"><span class="ic m"><svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.2"/><circle cx="16.5" cy="10" r="2.6"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5M14.5 14.6c2.6-.4 4.8 1.2 5.5 4.4"/></svg></span><span>친구<small id="h-frs">친구 추가하기</small></span></button>
+    <button class="btn" data-go="goals"><span class="ic b"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r=".8"/></svg></span><span>설정<small>목표 · 벌금 · 디데이</small></span></button>
+  </div>
+  <p id="st"></p>
+</section>
+
+<!-- 기록 -->
+<section class="view page" id="v-record">
+  <div class="topbar"><button class="back" data-back="1" aria-label="뒤로"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>기록</h1></div>
+  <div class="card" id="ed" aria-live="polite"></div>
+</section>
+
+<!-- 내 달력 -->
+<section class="view page" id="v-calendar">
+  <div class="topbar"><button class="back" data-go="home" aria-label="처음으로"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>내 달력</h1></div>
+  <div class="calbox"></div>
+</section>
+
+<!-- 내 현황 -->
+<section class="view page" id="v-stats">
+  <div class="topbar"><button class="back" data-go="home" aria-label="처음으로"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>공부 · 벌금 현황</h1></div>
+  <div class="stats" id="mystats"></div>
+</section>
+
+<!-- 친구 -->
+<section class="view page" id="v-friends">
+  <div class="topbar"><button class="back" data-go="home" aria-label="처음으로"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>친구</h1></div>
+  <div class="card myid"><div class="mytag" id="myh"></div><button id="cp">복사</button></div>
+  <button class="btn addbtn" id="openadd" aria-expanded="false">＋ 친구 추가하기</button>
+  <div class="card" id="addbox" hidden>
+    <form class="add" id="addf"><input type="text" id="fid" placeholder="친구 이름+코드 (예: 김경은1231)" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24"><button class="go" type="submit">추가</button></form>
+    <p class="msg" id="addmsg"></p>
+  </div>
+  <div id="reqs"></div>
+  <div id="board"></div>
+</section>
+
+<!-- 친구 한 명 -->
+<section class="view page" id="v-friend">
+  <div class="topbar"><button class="back" data-go="friends" aria-label="친구 목록으로"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="f-name">친구</h1></div>
+  <div id="f-body"></div>
+  <button class="danger" id="unf">친구 삭제</button>
+</section>
+
+<!-- 설정 -->
+<section class="view page" id="v-goals">
+  <div class="topbar"><button class="back" data-go="home" aria-label="처음으로"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>설정</h1></div>
+  <form id="gform" class="card gf">
+    <h3 style="margin-top:0">내 정보</h3>
+    <label>이름<input type="text" id="g-nick" maxlength="12"></label>
+    <label>내 친구 찾기 이름<input type="text" id="g-tag" disabled></label>
+    <label>가입 이메일 (바꿀 수 없어요)<input type="email" id="g-id" disabled></label>
+    <h3>내 목표</h3>
+    <label>기상 목표 (이 시간까지 기상)<input type="time" id="g-wake"></label>
+    <label>하루 공부 목표 (시간)<input type="number" id="g-study" min="0" max="24" step="0.5"></label>
+    <label>주간 공부 목표 (시간, 0이면 안 씀)<input type="number" id="g-week" min="0" max="168" step="1"></label>
+    <label>월간 공부 목표 (시간, 0이면 안 씀)<input type="number" id="g-month" min="0" max="744" step="1"></label>
+    <label class="ck"><input type="checkbox" id="g-plan">계획을 모두 지켜야 성공</label>
+    <label class="ck"><input type="checkbox" id="g-miss">기록을 안 한 날도 벌금</label>
+    <h3>내 벌금 규칙 (원)</h3>
+    <label>늦잠 기본 벌금<input type="number" id="f-wake" min="0" step="100"></label>
+    <label>늦잠 10분마다 추가<input type="number" id="f-wake10" min="0" step="100"></label>
+    <label>하루 공부 부족 1시간당<input type="number" id="f-study" min="0" step="100"></label>
+    <label>못 지킨 계획 1개당<input type="number" id="f-plan" min="0" step="100"></label>
+    <label>기록 안 한 날<input type="number" id="f-miss" min="0" step="100"></label>
+    <label>주간 목표 부족 1시간당<input type="number" id="f-week" min="0" step="100"></label>
+    <label>월간 목표 부족 1시간당<input type="number" id="f-month" min="0" step="100"></label>
+    <label>한 달 면제권 (장)<input type="number" id="f-pass" min="0" max="31" step="1"></label>
+    <h3>디데이</h3>
+    <label>디데이 이름<input type="text" id="g-ddt" maxlength="20" placeholder="예: 수능"></label>
+    <label>디데이 날짜<input type="date" id="g-ddd"></label>
+    <div style="grid-column:1/-1" class="row"><button class="go" type="submit">저장</button><span class="note" id="gmsg">공부 부족분은 분 단위로 비례해서 계산해요. 주간(월~일)·월간 벌금은 그 기간이 끝난 다음 날 매겨지고, 면제권을 쓴 날만큼 목표가 줄어요.</span></div>
+  </form>
+  <button class="danger" id="logout">로그아웃</button>
+</section>
+
+</body></html>

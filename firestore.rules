@@ -1,0 +1,33 @@
+rules_version = '2';
+// 공부 인증 다이어리 — 데이터 접근 규칙
+// 내 기록은 나, 그리고 내가 친구로 추가한 사람만 읽을 수 있어요.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function addedMe(uid) {
+      return signedIn() && request.auth.uid in get(/databases/$(database)/documents/users/$(uid)).data.friends;
+    }
+
+    // 친구 찾기용: 이름과 4자리 코드만
+    match /directory/{uid} {
+      allow read: if signedIn();
+      allow write: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['nick', 'code', 'key'])
+        && request.resource.data.nick is string && request.resource.data.nick.size() <= 12
+        && request.resource.data.code is string && request.resource.data.code.matches('^[0-9]{4}$');
+    }
+
+    // 내 정보(목표·벌금 규칙·디데이·친구 목록)
+    match /users/{uid} {
+      allow read: if isMe(uid) || (signedIn() && request.auth.uid in resource.data.friends);
+      allow write: if isMe(uid) && request.resource.data.friends is list && request.resource.data.friends.size() <= 50;
+
+      // 하루 기록
+      match /days/{day} {
+        allow read: if isMe(uid) || addedMe(uid);
+        allow write: if isMe(uid) && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+      }
+    }
+  }
+}
