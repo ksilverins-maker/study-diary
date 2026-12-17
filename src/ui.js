@@ -14,7 +14,7 @@ function renderHome(){
   $('#hres').style.color=j.f.length?'var(--hot)':'var(--blue)';
   $('#h-go').textContent='기록하기';
   $('#h-fine').textContent=grpsOf(me).length?'누적 '+won(totalsAll(me).fine):'카테고리 만들기';
-  const f=friends(),q=S.reqs.filter(i=>!f.includes(i)).length;
+  const f=mates(),q=incoming().length;
   $('#h-frs').innerHTML=(f.length?`친구 ${f.length}명`:'친구 추가하기')+(q?`<span class="badge">${q}</span>`:'');
 }
 

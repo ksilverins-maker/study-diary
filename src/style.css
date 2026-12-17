@@ -228,3 +228,7 @@ input.big{font-size:28px;min-height:68px;text-align:center;font-weight:700}
 .rt.bad em{color:var(--hot)}.rt.ok em{color:var(--blue)}
 .psrow{text-align:center;margin-top:6px}
 .link{background:transparent;color:var(--mut);font-size:14px;font-weight:600;min-height:40px;text-decoration:underline;text-underline-offset:3px}
+
+.rqb{display:flex;gap:6px;flex:none}
+.rqb button{min-height:40px;padding:0 14px}
+.rqx{flex:none;min-height:36px;padding:0 14px;font-size:14px}

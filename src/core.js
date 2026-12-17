@@ -123,14 +123,18 @@ const av=uid=>`<span class="av">${esc([...nameOf(uid)][0]||'?')}</span>`;
 async function loadDir(ids){
   await Promise.all(ids.filter(i=>!S.dir[i]&&!S.fp[i]).map(async i=>{try{const s=await getDoc(doc(fs,'directory',i));if(s.exists())S.dir[i]=s.data()}catch(e){}}));
 }
+const declined=()=>prof?.declined||[];
+const mates=()=>friends().filter(i=>S.shares[i]);
+const incoming=()=>S.reqs.filter(i=>!friends().includes(i)&&!declined().includes(i));
 function renderFriends(){
   $('#myh').innerHTML=tagHTML(me);
-  const q=S.reqs.filter(i=>!friends().includes(i));
-  $('#reqs').innerHTML=q.length?`<div class="card"><p style="margin:0 0 4px;font-weight:700">나를 추가한 친구 <span class="badge">${q.length}</span></p>`+q.map(id=>`<div class="req">${av(id)}<div><b>${esc(nameOf(id))}</b><span class="note">${esc(tagOf(id))} · 나를 친구로 추가했어요</span></div><button class="go" data-addu="${esc(id)}">나도 추가</button></div>`).join('')+'</div>':'';
-  const f=friends();
+  const q=incoming(),out=friends().filter(i=>!S.shares[i]),f=mates();
+  $('#reqs').innerHTML=(q.length?`<div class="card"><p style="margin:0 0 4px;font-weight:700">친구 요청 <span class="badge">${q.length}</span></p>`+q.map(id=>`<div class="req">${av(id)}<div><b>${esc(nameOf(id))}</b><span class="note">${esc(tagOf(id))}</span></div><div class="rqb"><button class="go" data-addu="${esc(id)}">수락</button><button data-dec="${esc(id)}">거절</button></div></div>`).join('')+'</div>':'')
+    +(out.length?`<h2 class="flh">보낸 요청 ${out.length}개</h2><div class="flist">`+out.map(id=>`<div class="fname mrow"><span><b>${esc(nameOf(id))}</b><small>상대가 수락하면 친구가 돼요</small></span><button class="rqx" data-cancel="${esc(id)}">취소</button></div>`).join('')+'</div>':'');
   $('#board').innerHTML=`<h2 class="flh">친구 ${f.length}명</h2>`+(f.length?`<div class="flist">`+f.map(id=>`<button class="fname" data-u="${esc(id)}">${esc(nameOf(id))}<svg class="ico" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>`).join('')+'</div>'
     :`<p class="note" style="text-align:center;margin:18px 0">아직 친구가 없어요</p>`);
 }
+async function saveDeclined(list){prof={...prof,declined:list};await setDoc(doc(fs,'users',me),{declined:list,friends:friends()},{merge:true})}
 async function saveFriends(list){prof={...prof,friends:list};await setDoc(doc(fs,'users',me),{friends:list},{merge:true})}
 $('#addf').addEventListener('submit',async e=>{
   e.preventDefault();if(!prof)return;
@@ -140,17 +144,19 @@ $('#addf').addEventListener('submit',async e=>{
   try{const s=await getDocs(query(collection(fs,'directory'),where('key','==',raw)));if(s.docs[0]){id=s.docs[0].id;S.dir[id]=s.docs[0].data()}}catch(err){}
   if(!id){m.className='msg bad';m.textContent=`'${raw}'을(를) 찾지 못했어요. 이름과 코드를 다시 확인해 주세요`;return}
   if(id===me){m.className='msg bad';m.textContent='나예요';return}
-  if(friends().includes(id)){m.className='msg ok';m.textContent=`${nameOf(id)}님은 이미 친구예요`;return}
+  if(friends().includes(id)){m.className='msg ok';m.textContent=S.shares[id]?`${nameOf(id)}님은 이미 친구예요`:`${nameOf(id)}님에게 이미 요청을 보냈어요`;return}
   await addFriend(id);$('#fid').value='';
 });
 async function addFriend(id){
   const m=$('#addmsg');
-  try{await saveFriends([...friends(),id]);m.className='msg ok';m.textContent=`${nameOf(id)}님을 친구로 추가했어요!${S.shares[id]?'':' 친구도 나를 추가하면 서로 기록이 보여요'}`;syncFriendDays();renderPage()}
+  try{await saveFriends([...friends(),id]);if(declined().includes(id))await saveDeclined(declined().filter(i=>i!==id));m.className='msg ok';m.textContent=S.shares[id]?`${nameOf(id)}님과 친구가 됐어요!`:`${nameOf(id)}님에게 친구 요청을 보냈어요. 수락하면 서로 기록이 보여요`;syncFriendDays();renderPage()}
   catch(err){m.className='msg bad';m.textContent='저장하지 못했어요. 잠시 뒤 다시 해 주세요'}
 }
 $('#v-friends').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.addu){b.disabled=true;addFriend(b.dataset.addu)}
+  if(b.dataset.dec){b.disabled=true;try{await saveDeclined([...declined(),b.dataset.dec]);renderPage()}catch(err){b.disabled=false}}
+  if(b.dataset.cancel){b.disabled=true;try{await saveFriends(friends().filter(i=>i!==b.dataset.cancel));syncFriendDays();renderPage()}catch(err){b.disabled=false}}
   if(b.id==='openadd'){const bx=$('#addbox');bx.hidden=!bx.hidden;b.setAttribute('aria-expanded',!bx.hidden);if(!bx.hidden)$('#fid').focus();return}
   if(b.id==='cp'){try{await navigator.clipboard.writeText(tagOf(me));b.textContent='복사됨!'}catch(err){b.textContent='길게 눌러 복사'}setTimeout(()=>b.textContent='복사',2000)}
 });
@@ -305,6 +311,11 @@ document.addEventListener('click',e=>{
 });
 /* ---------- 벌금 카테고리 ---------- */
 const GL=[['fWake','늦잠 기본 벌금'],['fWake10','늦잠 10분마다 추가'],['fStudy','하루 공부 부족 1시간당'],['fPlan','못 지킨 계획 1개당'],['fMiss','기록 안 한 날'],['fWeek','주간 목표 부족 1시간당'],['fMonth','월간 목표 부족 1시간당']];
+/* 고를 수 있는 벌금 항목 (늦잠 10분 추가는 늦잠에 딸려 있어요) */
+const ITEMS=[['fWake','늦잠'],['fStudy','하루 공부 부족'],['fPlan','계획 못 지킴'],['fMiss','기록 안 함'],['fWeek','주간 목표 부족'],['fMonth','월간 목표 부족']];
+let newItems=new Set(['fWake','fStudy','fPlan']);
+const itemsOf=g=>g.items||ITEMS.map(x=>x[0]);
+const itemPick=sel=>`<div class="chips pick">${ITEMS.map(([k,l])=>`<button type="button" data-item="${k}" aria-pressed="${sel.has(k)}">${l}</button>`).join('')}</div>`;
 const pub={};let pubT;
 function pubSoon(){clearTimeout(pubT);pubT=setTimeout(publishFines,1200)}
 /* 내 벌금 합계만 카테고리에 올려요(기록 내용은 올리지 않아요) */
@@ -317,7 +328,7 @@ function publishFines(){
   }
 }
 const fineOf=(gid,uid)=>{const g=S.groups[gid];if(uid===me)return totals(me,gRules(g),gStart(g,me)).fine;return S.gf[gid]?.[uid]?.total||0};
-const mutual=()=>friends().filter(i=>S.shares[i]);
+const mutual=()=>mates();
 function pickHTML(ids,sel){return ids.length?`<div class="chips pick">${ids.map(i=>`<button type="button" data-pick="${esc(i)}" aria-pressed="${sel.has(i)}">${esc(nameOf(i))}</button>`).join('')}</div>`:'<p class="note" style="margin:6px 0 0">서로 친구인 사람이 없어요. 친구를 먼저 추가해 주세요</p>'}
 let newSel=new Set(),addSel=new Set();
 function renderFines(){
@@ -326,7 +337,7 @@ function renderFines(){
   $('#fn-list').innerHTML=gs.length?`<div class="flist">`+gs.map(g=>{const pot=g.members.reduce((a,u)=>a+fineOf(g.id,u),0);
     return `<button class="fname gitem" data-grp="${esc(g.id)}"><span><b>${esc(g.name)}</b><small>${g.members.map(u=>esc(u===me?'나':nameOf(u))).join(', ')}</small></span><span class="gr"><b>${won(pot)}</b><small>내 벌금 ${won(fineOf(g.id,me))}</small></span></button>`}).join('')+'</div>'
     :`<div class="card" style="text-align:center"><p style="margin:0;font-weight:700">아직 벌금 카테고리가 없어요</p><p class="note" style="margin:4px 0 0">카테고리를 만들어야 벌금이 쌓여요</p></div>`;
-  if(!$('#fn-new').hidden)$('#fn-pick').innerHTML=pickHTML(mutual(),newSel);
+  if(!$('#fn-new').hidden){$('#fn-pick').innerHTML=pickHTML(mutual(),newSel);$('#fn-items').innerHTML=itemPick(newItems)}
 }
 function renderGroup(){
   const id=S.grp,g={id,...S.groups[id]},own=g.owner===me,F=gRules(g);
@@ -337,7 +348,9 @@ function renderGroup(){
   const fm=$('#fg-form');
   if(!fm.contains(document.activeElement)){
     $('#fg-rn').value=g.name;$('#fg-rn').disabled=!own;
-    $('#fg-amt').innerHTML=GL.map(([k,l])=>`<label>${l} (원)<input type="number" min="0" step="100" data-amt="${k}" value="${F[k]}"${own?'':' disabled'}></label>`).join('');
+    const on=new Set(itemsOf(g)),raw=k=>Math.max(0,+(g.rules?.[k]??RDEF[k])||0);
+    $('#fg-amt').innerHTML=(own?`<p class="fl" style="grid-column:1/-1;margin:0">벌금을 매길 항목 (여러 개 고를 수 있어요)</p><div style="grid-column:1/-1" id="fg-items">${itemPick(on)}</div>`:`<p class="note" style="grid-column:1/-1;margin:0">이 카테고리의 벌금 항목: ${ITEMS.filter(([k])=>on.has(k)).map(x=>x[1]).join(', ')||'없음'}</p>`)
+      +GL.filter(([k])=>on.has(k)||(k==='fWake10'&&on.has('fWake'))).map(([k,l])=>`<label>${l} (원)<input type="number" min="0" step="100" data-amt="${k}" value="${raw(k)}"${own?'':' disabled'}></label>`).join('');
   }
   $('#fg-save').hidden=!own;$('#fg-note').textContent=own?'':'금액은 카테고리를 만든 사람이 정해요';
   const cand=mutual().filter(i=>!g.members.includes(i));
@@ -347,13 +360,15 @@ function renderGroup(){
 $('#v-fines').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.grp){S.grp=b.dataset.grp;go('fgroup',true)}
-  else if(b.id==='fn-open'){const n=$('#fn-new');n.hidden=!n.hidden;newSel=new Set();$('#fn-msg').textContent='';renderFines();if(!n.hidden)$('#fn-name').focus()}
+  else if(b.id==='fn-open'){const n=$('#fn-new');n.hidden=!n.hidden;newSel=new Set();newItems=new Set(['fWake','fStudy','fPlan']);$('#fn-msg').textContent='';renderFines();if(!n.hidden)$('#fn-name').focus()}
   else if(b.dataset.pick){const i=b.dataset.pick;newSel.has(i)?newSel.delete(i):newSel.add(i);b.setAttribute('aria-pressed',newSel.has(i))}
+  else if(b.dataset.item){const i=b.dataset.item;newItems.has(i)?newItems.delete(i):newItems.add(i);b.setAttribute('aria-pressed',newItems.has(i))}
   else if(b.id==='fn-make'){
     const name=$('#fn-name').value.trim(),m=$('#fn-msg');if(!name){m.textContent='카테고리 이름을 적어 주세요';return}
+    if(!newItems.size){m.textContent='벌금 항목을 하나 이상 골라 주세요';return}
     const mem=[me,...newSel],t=today();b.disabled=true;
-    try{const ref=await addDoc(collection(fs,'groups'),{name,owner:me,members:mem,since:Object.fromEntries(mem.map(u=>[u,t])),rules:Object.fromEntries(AMT.map(k=>[k,RDEF[k]])),created:t});
-      $('#fn-name').value='';$('#fn-new').hidden=true;S.grp=ref.id;S.groups[ref.id]={name,owner:me,members:mem,since:{},rules:{}};go('fgroup',true)}
+    try{const ref=await addDoc(collection(fs,'groups'),{name,owner:me,members:mem,since:Object.fromEntries(mem.map(u=>[u,t])),rules:Object.fromEntries(AMT.map(k=>[k,RDEF[k]])),items:[...newItems],created:t});
+      $('#fn-name').value='';$('#fn-new').hidden=true;S.grp=ref.id;S.groups[ref.id]={name,owner:me,members:mem,since:Object.fromEntries(mem.map(u=>[u,t])),rules:Object.fromEntries(AMT.map(k=>[k,RDEF[k]])),items:[...newItems]};go('fgroup',true)}
     catch(err){m.textContent='만들지 못했어요. 잠시 뒤 다시 해 주세요'}
     b.disabled=false;
   }
@@ -361,6 +376,8 @@ $('#v-fines').addEventListener('click',async e=>{
 $('#v-fgroup').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;const id=S.grp,g=S.groups[id];if(!g)return;
   if(b.dataset.pick){const i=b.dataset.pick;addSel.has(i)?addSel.delete(i):addSel.add(i);b.setAttribute('aria-pressed',addSel.has(i))}
+  else if(b.dataset.item&&g.owner===me){document.activeElement?.blur();const on=new Set(itemsOf(g)),i=b.dataset.item;on.has(i)?on.delete(i):on.add(i);
+    try{await updateDoc(doc(fs,'groups',id),{items:ITEMS.map(x=>x[0]).filter(k=>on.has(k))});$('#fg-msg').textContent=''}catch(err){$('#fg-msg').textContent='바꾸지 못했어요'}}
   else if(b.id==='fg-addgo'){if(!addSel.size)return;const t=today(),since={...(g.since||{})};for(const u of addSel)since[u]=t;
     try{await updateDoc(doc(fs,'groups',id),{members:[...g.members,...addSel],since});addSel=new Set();$('#fg-msg').textContent='넣었어요!'}catch(err){$('#fg-msg').textContent='넣지 못했어요'}}
   else if(b.id==='fg-leave'){
@@ -376,7 +393,7 @@ $('#v-fgroup').addEventListener('click',async e=>{
 });
 $('#fg-form').addEventListener('submit',async e=>{
   e.preventDefault();const id=S.grp,g=S.groups[id];if(!g||g.owner!==me)return;
-  const rules={};for(const x of document.querySelectorAll('[data-amt]'))rules[x.dataset.amt]=Math.max(0,Math.round(+x.value||0));
+  const rules={...(g.rules||{})};for(const x of document.querySelectorAll('[data-amt]'))rules[x.dataset.amt]=Math.max(0,Math.round(+x.value||0));
   const name=$('#fg-rn').value.trim()||g.name;
   try{await updateDoc(doc(fs,'groups',id),{rules,name});document.activeElement?.blur();$('#fg-msg').textContent='저장했어요!'}catch(err){$('#fg-msg').textContent='저장하지 못했어요'}
 });

@@ -38,7 +38,8 @@ function totals(uid,F=ZR,j=joined(uid)){
 /* ---------- 벌금 카테고리 ---------- */
 const AMT=['fWake','fWake10','fStudy','fPlan','fMiss','fWeek','fMonth'];
 const ZR=Object.fromEntries(AMT.map(k=>[k,0]));
-const gRules=g=>Object.fromEntries(AMT.map(k=>[k,Math.max(0,+(g.rules?.[k]??RDEF[k])||0)]));
+const gOn=(g,k)=>!g.items||g.items.includes(k)||(k==='fWake10'&&g.items.includes('fWake'));
+const gRules=g=>Object.fromEntries(AMT.map(k=>[k,gOn(g,k)?Math.max(0,+(g.rules?.[k]??RDEF[k])||0):0]));
 const gStart=(g,uid)=>{const j=joined(uid),s=g.since?.[uid]||j;return s>j?s:j};
 const grpsOf=uid=>Object.entries(S.groups).filter(([,g])=>g.members?.includes(uid)).map(([id,g])=>({id,...g}));
 /* 내가 볼 수 있는 모든 카테고리의 벌금을 합쳐서 하루 판정 */
