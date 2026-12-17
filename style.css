@@ -213,3 +213,18 @@ input.big{font-size:28px;min-height:68px;text-align:center;font-weight:700}
 #zoom{position:fixed;inset:0;background:rgb(0 0 0/.86);display:grid;place-items:center;z-index:50;padding:12px}
 #zoom[hidden]{display:none}
 #zoom img{max-width:100%;max-height:100%;object-fit:contain}
+
+.rhero{text-align:center;padding:22px 12px 18px;border-radius:20px;background:var(--soft)}
+.rhero small{display:block;font-size:13px;color:var(--mut);font-weight:600}
+.rhero b{display:block;font-size:clamp(32px,10vw,42px);letter-spacing:-.04em;margin:4px 0 2px;color:var(--ink)}
+.rhero span{font-size:13px;color:var(--mut)}
+.rhero.bad{background:light-dark(#fdeeea,#3a1f1c)}.rhero.bad b{color:var(--hot)}
+.rhero.good{background:var(--sky)}.rhero.good b{color:var(--blue)}
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.rt{display:grid;gap:2px;text-align:left;padding:14px 16px;border-radius:16px;background:var(--soft);min-height:0;font-weight:400}
+.rt small{font-size:12.5px;color:var(--mut);font-weight:600}
+.rt b{font-size:19px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt em{font-style:normal;font-size:12.5px;font-weight:700;color:var(--mut)}
+.rt.bad em{color:var(--hot)}.rt.ok em{color:var(--blue)}
+.psrow{text-align:center;margin-top:6px}
+.link{background:transparent;color:var(--mut);font-size:14px;font-weight:600;min-height:40px;text-decoration:underline;text-underline-offset:3px}

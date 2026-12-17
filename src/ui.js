@@ -47,6 +47,30 @@ function photoBox(uid,d,edit){
   if(!edit)return img;
   return `<div class="phbox">${img}<label class="phbtn">${r?.photo?'사진 바꾸기':'📷 플래너 사진 올리기'}<input type="file" id="phf" accept="image/*" hidden></label>${r?.photo?'<button type="button" id="phdel" class="phdel">사진 지우기</button>':''}<p class="note" id="phmsg" style="margin:6px 0 0"></p></div>`;
 }
+
+/* 결과: 핵심만 크게, 나머지는 눌러서 */
+function resultHTML(d,r){
+  const j=judgeAll(me,d),tot=sum(j.f),fk=k=>j.f.filter(x=>x.k===k),g=goals(me);
+  const left=Math.max(0,R(me).passes-passesUsed(me,d.slice(0,7)));
+  const tile=(step,lab,val,ks,ok)=>{const xs=ks.flatMap(fk),a=sum(xs);
+    return `<button class="rt${xs.length?' bad':ok?' ok':''}" data-step="${step}"><small>${lab}</small><b>${val}</b><em>${xs.length?(a?'-'+won(a):esc(xs[0].w)):ok?'✓':'&nbsp;'}</em></button>`};
+  const pl=r.plan.length,pd_=r.plan.filter(p=>p.d).length;
+  const planVal=pl?`${pd_}/${pl}`:r.photo?(r.photoOk?'사진 ✓':'사진'):'—';
+  let hero;
+  if(r.pass)hero=`<div class="rhero"><small>${fmtD(d)}</small><b>쉬는 날</b><span>면제권을 써서 벌금이 없어요</span></div>`;
+  else if(!j.done)hero=`<div class="rhero"><small>${fmtD(d)}</small><b>기록 중</b><span>공부 후 기록을 마치면 결과가 나와요</span></div>`;
+  else if(j.f.length)hero=`<div class="rhero bad"><small>${fmtD(d)} 벌금</small><b>${tot?won(tot):'목표 미달'}</b><span>${tot?'아래에서 어디서 생겼는지 볼 수 있어요':grpsOf(me).length?'':'벌금 카테고리에 들어가면 벌금이 쌓여요'}</span></div>`;
+  else hero=`<div class="rhero good"><small>${fmtD(d)}</small><b>목표 달성!</b><span>벌금 없음</span></div>`;
+  return `${hero}
+   ${r.pass?'':`<div class="rgrid">
+     ${tile(0,'기상',esc(r.wake||'—'),['기상'],!!r.wake)}
+     ${tile(3,'공부',r.study!=null?hm(r.study):'—',['공부시간'],r.study!=null&&r.study>=g.studyMin)}
+     ${tile(4,'계획',planVal,['계획'],(pl||r.photo)&&night(r))}
+     ${tile(5,'한 줄 후기',r.review?esc(r.review):'—',[],!!r.review)}
+   </div><p class="note" style="text-align:center;margin:10px 0 0">칸을 누르면 고칠 수 있어요</p>`}
+   <button class="go" data-go="home" style="width:100%;margin-top:18px">홈으로</button>
+   <div class="psrow"><button id="ps" class="link">${r.pass?'면제권 취소하기':`이 날 면제권 쓰기 · 남은 ${left}장`}</button><span class="note"></span></div>`;
+}
 /* ---------- 기록 (한 단계씩) ---------- */
 /* 0 기상 · 1 계획 세우기 · 2 공부 전 끝 · 3 공부 시간 · 4 계획 체크 · 5 한 줄 후기 · 6 결과 */
 const STEPS=['기상','계획','','공부','체크','후기'];
@@ -89,10 +113,8 @@ function renderEd(){
   else if(st===5)body=`<p class="kicker">공부 후</p><h2 class="q">오늘 하루는 어땠나요?</h2><p class="sub">한 줄로 남겨요</p>
     <input type="text" id="rv" maxlength="80" value="${esc(r.review)}" placeholder="직접 쓰거나 아래에서 골라요">
     <div class="chips">${MOODS.map(m=>`<button data-mood="${esc(m)}" aria-pressed="${r.review===m}">${esc(m)}</button>`).join('')}</div>${nav(4,6,'기록 마치기')}`;
-  else body=`<h2 class="q">${r.pass?'쉬는 날':'오늘의 결과'}</h2><p class="sub">${pd(d).getFullYear()}년 ${fmtD(d)}</p>${dayHTML(me,d)}${resHTML(me,d)}
-    <p class="note" style="margin:18px 0 6px">고치고 싶은 단계를 눌러요</p><div class="chips">${[[0,'기상'],[1,'계획'],[3,'공부 시간'],[4,'계획 체크'],[5,'한 줄 후기']].map(([k,l])=>`<button data-step="${k}">${l}</button>`).join('')}</div>
-    <button class="go" data-go="home" style="width:100%;margin-top:18px">홈으로</button>`;
-  $('#ed').innerHTML=`<p class="note" style="margin:0 0 10px">${title}${isT?'':''} · ${fmtD(d)}</p>${st===6||st===2?'':bar}${body}`;
+  else body=resultHTML(d,r);
+  $('#ed').innerHTML=st===6?body:`<p class="note" style="margin:0 0 10px">${title} · ${fmtD(d)}</p>${st===2?'':bar}${body}`;
 }
 function myRec(){const d=S.date;S.days[me]=S.days[me]||{};const r=S.days[me][d]?structuredClone(S.days[me][d]):blank();S.days[me][d]=r;return r}
 function changed(){queue(S.date);const el=document.activeElement,id=el?.id,di=el?.dataset?.i;renderEd();if(id)$('#'+id)?.focus();else if(di!=null)$(`#pl input[type=text][data-i="${di}"]`)?.focus()}
