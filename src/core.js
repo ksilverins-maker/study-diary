@@ -68,7 +68,7 @@ function setMode(m){mode=m;$('#t-in').setAttribute('aria-selected',m==='in');$('
   $('#l-nick').hidden=m!=='up';$('#a-go').textContent=m==='up'?'가입하기':'로그인';$('#a-reset').hidden=m==='up';
   $('#a-pw').autocomplete=m==='up'?'new-password':'current-password';$('#a-msg').textContent=''}
 $('#t-in').onclick=()=>setMode('in');$('#t-up').onclick=()=>setMode('up');
-const AUTHMSG={'auth/invalid-email':'이메일 형식을 확인해 주세요','auth/email-already-in-use':'이미 가입된 이메일이에요. 로그인해 주세요','auth/weak-password':'비밀번호는 4자 이상으로 해 주세요',
+const AUTHMSG={'auth/invalid-email':'이메일 형식을 확인해 주세요','auth/email-already-in-use':'이미 가입된 이메일이에요. 로그인해 주세요','auth/weak-password':'비밀번호는 6자 이상으로 해 주세요',
   'auth/invalid-credential':'이메일이나 비밀번호가 맞지 않아요','auth/wrong-password':'이메일이나 비밀번호가 맞지 않아요','auth/user-not-found':'가입되지 않은 이메일이에요',
   'auth/too-many-requests':'시도가 너무 많아요. 잠시 뒤 다시 해 주세요','auth/network-request-failed':'인터넷 연결을 확인해 주세요'};
 const amsg=(e)=>AUTHMSG[e?.code]||'문제가 생겼어요. 잠시 뒤 다시 해 주세요';
@@ -85,19 +85,18 @@ async function createProfile(nick){
   b.set(doc(fs,'users',me),p);
   await b.commit();prof=p;
 }
-/* Firebase는 비밀번호를 6자 이상만 받아서, 4~5자도 쓸 수 있게 앞뒤에 고정 글자를 붙여 보내요.
-   (비밀번호 재설정 메일로 바꾼 비밀번호는 그대로 저장되므로 로그인할 때 원래 값으로도 한 번 더 시도해요.) */
+/* 잠깐 4자 비밀번호를 허용했던 버전에서 가입한 계정도 로그인되도록, 실패하면 예전 방식으로 한 번 더 시도해요. */
 const padPw=pw=>'sd·'+pw+'·d';
 $('#authf').addEventListener('submit',async e=>{
   e.preventDefault();const m=$('#a-msg'),btn=$('#a-go');
   const mail=$('#a-mail').value.trim(),pw=$('#a-pw').value,nick=$('#a-nick').value.trim();
   if(mode==='up'&&!nick){m.textContent='이름을 적어 주세요';return}
   if(!mail||!pw){m.textContent='이메일과 비밀번호를 넣어 주세요';return}
-  if(pw.length<4){m.textContent='비밀번호는 4자 이상으로 해 주세요';return}
+  if(pw.length<6){m.textContent='비밀번호는 6자 이상으로 해 주세요';return}
   btn.disabled=true;m.textContent='';
   try{
-    if(mode==='up'){signingUp=true;const c=await createUserWithEmailAndPassword(auth,mail,padPw(pw));me=c.user.uid;await createProfile(nick);signingUp=false;startData()}
-    else{try{await signInWithEmailAndPassword(auth,mail,padPw(pw))}catch(e1){if(pw.length>=6&&/credential|wrong-password/.test(e1.code||''))await signInWithEmailAndPassword(auth,mail,pw);else throw e1}}
+    if(mode==='up'){signingUp=true;const c=await createUserWithEmailAndPassword(auth,mail,pw);me=c.user.uid;await createProfile(nick);signingUp=false;startData()}
+    else{try{await signInWithEmailAndPassword(auth,mail,pw)}catch(e1){if(/credential|wrong-password/.test(e1.code||''))await signInWithEmailAndPassword(auth,mail,padPw(pw)).catch(()=>{throw e1});else throw e1}}
     $('#a-pw').value='';
   }catch(err){signingUp=false;m.textContent=amsg(err)}
   btn.disabled=false;
