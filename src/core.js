@@ -44,6 +44,7 @@ function go(p,push){
   else if(p==='auth'||p==='join')p='home';
   if(p==='friend'&&!friends().includes(S.friend))p='friends';
   if(p==='record'){if(S.page!=='record')S.from=S.page;S.step=null}
+  if(p==='goals'&&S.page!=='goals')S.gsec=null;
   if(p==='calendar'||p==='stats')S.view=me;
   if(p==='friend')S.view=S.friend;
   if(p==='record'&&S.from==='home')S.view=me;
@@ -177,7 +178,23 @@ function fillGoals(){
   $('#g-week').value=g.weekMin/60;$('#g-month').value=g.monthMin/60;
   $('#g-plan').checked=!!g.planAll;$('#g-miss').checked=!!g.missFine;$('#g-ddt').value=prof.dday?.title||'';$('#g-ddd').value=prof.dday?.date||'';
   for(const[id,k]of FM)$('#'+id).value=F[k];
+  $('#sm-info').textContent=tagOf(me);
+  $('#sm-goal').textContent=`${g.wakeBy||'—'} 기상 · 하루 ${hm(g.studyMin)}`+(g.weekMin?` · 주 ${hm(g.weekMin)}`:'')+(g.monthMin?` · 월 ${hm(g.monthMin)}`:'');
+  $('#sm-fine').textContent=`늦잠 ${won(F.fWake)} · 공부 1시간 ${won(F.fStudy)} · 면제권 ${F.passes}장`;
+  $('#sm-dday').textContent=prof.dday?.date?`${prof.dday.title||'디데이'} · ${prof.dday.date}`:'아직 안 정했어요';
 }
+const GT={info:'내 정보',goal:'내 목표',fine:'벌금 규칙',dday:'디데이'};
+function openSec(k,quiet){
+  S.gsec=k;if(!quiet)$('#gmsg').textContent='';
+  if(k){document.activeElement?.blur();fillGoals()}
+  $('#gmenu').hidden=!!k;$('#gform').hidden=!k;$('#g-title').textContent=k?GT[k]:'설정';
+  document.querySelectorAll('.gsec').forEach(x=>x.hidden=x.dataset.sec!==k);if(!quiet)scrollTo(0,0);
+}
+$('#v-goals').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.sec)openSec(b.dataset.sec);
+  else if(b.id==='gback'){if(S.gsec)openSec(null);else go('home',true)}
+});
 $('#gform').addEventListener('submit',async e=>{
   e.preventDefault();if(!prof)return;
   const rules={};for(const[id,k]of FM)rules[k]=Math.max(0,+$('#'+id).value||0);
@@ -188,7 +205,7 @@ $('#gform').addEventListener('submit',async e=>{
     const p={...prof,nick,code,rules,dday:{title:$('#g-ddt').value.trim(),date:$('#g-ddd').value},
       goals:{wakeBy:$('#g-wake').value,studyMin:Math.round((+$('#g-study').value||0)*60),weekMin:Math.round((+$('#g-week').value||0)*60),monthMin:Math.round((+$('#g-month').value||0)*60),planAll:$('#g-plan').checked,missFine:$('#g-miss').checked}};
     const b=writeBatch(fs);b.set(doc(fs,'users',me),p);if(nickCh)b.set(doc(fs,'directory',me),{nick,code,key:keyOf(nick,code)});await b.commit();
-    prof=p;$('#g-tag').value=tagOf(me);$('#gmsg').textContent='저장했어요!'}
+    prof=p;document.activeElement?.blur();fillGoals();$('#gmsg').textContent='저장했어요!'}
   catch(err){$('#gmsg').textContent='저장하지 못했어요. 잠시 뒤 다시 해 주세요.'}
 });
 
@@ -208,7 +225,7 @@ function renderPage(){
   else if(p==='stats'){if(prof)$('#mystats').innerHTML=statsHTML(me)}
   else if(p==='friends'){if(prof)renderFriends()}
   else if(p==='friend'){if(friends().includes(S.friend))renderFriend();else go('friends')}
-  else if(p==='goals')fillGoals();
+  else if(p==='goals'){if(!S.gsec)openSec(null,true);fillGoals()}
 }
 const typing=()=>{const a=document.activeElement;return a&&a.tagName==='INPUT'&&a.type!=='checkbox'&&!!a.closest('.view.on')};
 const rerender=()=>{if(!typing())renderPage()};

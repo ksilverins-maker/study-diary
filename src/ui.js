@@ -126,7 +126,7 @@ function renderCal(box,uid){
   }
   box.innerHTML=`<div class="card"><div class="calh"><button data-m="-1" aria-label="이전 달">‹</button><h2>${y}년 ${mo+1}월</h2><button data-m="1" aria-label="다음 달">›</button></div>
    <div class="grid">${h}</div>
-   <div class="legend"><span><i style="background:var(--sky)"></i>목표 달성</span><span><i style="background:var(--soft)"></i>기록함</span><span><i style="background:var(--hot)"></i>빨간 금액 = 그날 벌금</span></div></div>
+   <div class="legend"><span><i style="background:var(--sky)"></i>목표 달성</span><span><i style="background:var(--soft)"></i>기록함</span><span><i style="background:var(--hot)"></i>벌금</span></div></div>
    <div class="card"><h2>${fmtD(S.date)}</h2><p class="sub">${esc(nameOf(uid))}</p>${dayHTML(uid,S.date)}
    <button class="go" style="width:100%;margin-top:14px" data-go="record" data-date="${S.date}">${mine?'이 날 기록 쓰기 · 고치기':'이 날 기록 전체 보기'}</button></div>`;
 }

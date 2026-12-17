@@ -183,3 +183,10 @@ input.big{font-size:28px;min-height:68px;text-align:center;font-weight:700}
 .fname+.fname{border-top:1px solid var(--edge)}
 .fname .ico{width:18px;height:18px;color:var(--mut)}
 .grid .day small{font-size:9.5px;letter-spacing:-.04em;white-space:nowrap}
+
+.gsec{display:contents}
+.gsec[hidden]{display:none}
+.smenu span{display:grid;gap:2px;min-width:0}
+.smenu small{font-size:13px;color:var(--mut);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#gmenu .danger{margin-top:22px}
+#gform[hidden],#gmenu[hidden]{display:none}

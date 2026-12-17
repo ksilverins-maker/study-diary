@@ -107,34 +107,47 @@
 
 <!-- 설정 -->
 <section class="view page" id="v-goals">
-  <div class="topbar"><button class="back" data-go="home" aria-label="처음으로"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>설정</h1></div>
-  <form id="gform" class="card gf">
-    <h3 style="margin-top:0">내 정보</h3>
-    <label>이름<input type="text" id="g-nick" maxlength="12"></label>
-    <label>내 친구 찾기 이름<input type="text" id="g-tag" disabled></label>
-    <label>가입 이메일 (바꿀 수 없어요)<input type="email" id="g-id" disabled></label>
-    <h3>내 목표</h3>
-    <label>기상 목표 (이 시간까지 기상)<input type="time" id="g-wake"></label>
-    <label>하루 공부 목표 (시간)<input type="number" id="g-study" min="0" max="24" step="0.5"></label>
-    <label>주간 공부 목표 (시간, 0이면 안 씀)<input type="number" id="g-week" min="0" max="168" step="1"></label>
-    <label>월간 공부 목표 (시간, 0이면 안 씀)<input type="number" id="g-month" min="0" max="744" step="1"></label>
-    <label class="ck"><input type="checkbox" id="g-plan">계획을 모두 지켜야 성공</label>
-    <label class="ck"><input type="checkbox" id="g-miss">기록을 안 한 날도 벌금</label>
-    <h3>내 벌금 규칙 (원)</h3>
-    <label>늦잠 기본 벌금<input type="number" id="f-wake" min="0" step="100"></label>
-    <label>늦잠 10분마다 추가<input type="number" id="f-wake10" min="0" step="100"></label>
-    <label>하루 공부 부족 1시간당<input type="number" id="f-study" min="0" step="100"></label>
-    <label>못 지킨 계획 1개당<input type="number" id="f-plan" min="0" step="100"></label>
-    <label>기록 안 한 날<input type="number" id="f-miss" min="0" step="100"></label>
-    <label>주간 목표 부족 1시간당<input type="number" id="f-week" min="0" step="100"></label>
-    <label>월간 목표 부족 1시간당<input type="number" id="f-month" min="0" step="100"></label>
-    <label>한 달 면제권 (장)<input type="number" id="f-pass" min="0" max="31" step="1"></label>
-    <h3>디데이</h3>
-    <label>디데이 이름<input type="text" id="g-ddt" maxlength="20" placeholder="예: 수능"></label>
-    <label>디데이 날짜<input type="date" id="g-ddd"></label>
-    <div style="grid-column:1/-1" class="row"><button class="go" type="submit">저장</button><span class="note" id="gmsg">공부 부족분은 분 단위로 비례해서 계산해요. 주간(월~일)·월간 벌금은 그 기간이 끝난 다음 날 매겨지고, 면제권을 쓴 날만큼 목표가 줄어요.</span></div>
+  <div class="topbar"><button class="back" id="gback" aria-label="뒤로"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="g-title">설정</h1></div>
+  <div id="gmenu">
+    <div class="flist">
+      <button type="button" class="fname smenu" data-sec="info"><span><b>내 정보</b><small id="sm-info">이름 · 친구 찾기 이름 · 이메일</small></span><svg class="ico" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button type="button" class="fname smenu" data-sec="goal"><span><b>내 목표</b><small id="sm-goal">기상 · 하루 · 주간 · 월간 목표</small></span><svg class="ico" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button type="button" class="fname smenu" data-sec="fine"><span><b>벌금 규칙</b><small id="sm-fine">항목별 벌금 · 면제권</small></span><svg class="ico" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button type="button" class="fname smenu" data-sec="dday"><span><b>디데이</b><small id="sm-dday">시험 이름과 날짜</small></span><svg class="ico" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <button class="danger" id="logout">로그아웃</button>
+  </div>
+  <form id="gform" class="card gf" hidden>
+    <div class="gsec" data-sec="info">
+      <label>이름<input type="text" id="g-nick" maxlength="12"></label>
+      <label>내 친구 찾기 이름<input type="text" id="g-tag" disabled></label>
+      <label>가입 이메일 (바꿀 수 없어요)<input type="email" id="g-id" disabled></label>
+    </div>
+    <div class="gsec" data-sec="goal">
+      <label>기상 목표 (이 시간까지 기상)<input type="time" id="g-wake"></label>
+      <label>하루 공부 목표 (시간)<input type="number" id="g-study" min="0" max="24" step="0.5"></label>
+      <label>주간 공부 목표 (시간, 0이면 안 씀)<input type="number" id="g-week" min="0" max="168" step="1"></label>
+      <label>월간 공부 목표 (시간, 0이면 안 씀)<input type="number" id="g-month" min="0" max="744" step="1"></label>
+      <label class="ck"><input type="checkbox" id="g-plan">계획을 모두 지켜야 성공</label>
+      <label class="ck"><input type="checkbox" id="g-miss">기록을 안 한 날도 벌금</label>
+    </div>
+    <div class="gsec" data-sec="fine">
+      <label>늦잠 기본 벌금 (원)<input type="number" id="f-wake" min="0" step="100"></label>
+      <label>늦잠 10분마다 추가 (원)<input type="number" id="f-wake10" min="0" step="100"></label>
+      <label>하루 공부 부족 1시간당 (원)<input type="number" id="f-study" min="0" step="100"></label>
+      <label>못 지킨 계획 1개당 (원)<input type="number" id="f-plan" min="0" step="100"></label>
+      <label>기록 안 한 날 (원)<input type="number" id="f-miss" min="0" step="100"></label>
+      <label>주간 목표 부족 1시간당 (원)<input type="number" id="f-week" min="0" step="100"></label>
+      <label>월간 목표 부족 1시간당 (원)<input type="number" id="f-month" min="0" step="100"></label>
+      <label>한 달 면제권 (장)<input type="number" id="f-pass" min="0" max="31" step="1"></label>
+      <p class="note" style="grid-column:1/-1;margin:0">공부 부족분은 분 단위로 비례해서 계산해요. 주간(월~일)·월간 벌금은 그 기간이 끝난 다음 날 매겨지고, 면제권을 쓴 날만큼 목표가 줄어요.</p>
+    </div>
+    <div class="gsec" data-sec="dday">
+      <label>디데이 이름<input type="text" id="g-ddt" maxlength="20" placeholder="예: 수능"></label>
+      <label>디데이 날짜<input type="date" id="g-ddd"></label>
+    </div>
+    <div style="grid-column:1/-1"><button class="go" type="submit" style="width:100%">저장</button><p class="note" id="gmsg" style="text-align:center;margin:10px 0 0"></p></div>
   </form>
-  <button class="danger" id="logout">로그아웃</button>
 </section>
 
 </body></html>
