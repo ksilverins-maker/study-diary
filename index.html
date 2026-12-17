@@ -47,7 +47,7 @@
 
 <!-- 메인 -->
 <section class="view" id="v-home">
-  <p class="hd" id="h-date"></p>
+  <div class="hdrow"><p class="hd" id="h-date"></p><button class="gear" data-go="goals" aria-label="설정"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></div>
   <div class="mid">
     <button class="tagline" data-go="goals" id="ddt">디데이를 정해 주세요</button>
     <h1 class="title num" id="ddn">D-?</h1>
@@ -60,9 +60,9 @@
   <div class="acts">
     <button class="btn main" data-go="record" data-today="1"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></span><span id="h-go">오늘 기록하기</span></button>
     <button class="btn" data-go="calendar"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span><span>내 달력<small>날짜별 기록</small></span></button>
-    <button class="btn" data-go="stats"><span class="ic p"><svg class="ico" viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg></span><span>공부 · 벌금<small id="h-fine">누적 현황</small></span></button>
+    <button class="btn" data-go="stats"><span class="ic p"><svg class="ico" viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg></span><span>공부 통계<small>누적 공부시간</small></span></button>
     <button class="btn" data-go="friends"><span class="ic m"><svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.2"/><circle cx="16.5" cy="10" r="2.6"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5M14.5 14.6c2.6-.4 4.8 1.2 5.5 4.4"/></svg></span><span>친구<small id="h-frs">친구 추가하기</small></span></button>
-    <button class="btn" data-go="goals"><span class="ic b"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r=".8"/></svg></span><span>설정<small>목표 · 벌금 · 디데이</small></span></button>
+    <button class="btn" data-go="fines"><span class="ic b"><svg class="ico" viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="17" height="12" rx="3"/><path d="M3.5 10.5h17"/><circle cx="16" cy="14.5" r="1.2"/></svg></span><span>벌금<small id="h-fine">카테고리 만들기</small></span></button>
   </div>
   <p id="st"></p>
 </section>
@@ -81,7 +81,7 @@
 
 <!-- 내 현황 -->
 <section class="view page" id="v-stats">
-  <div class="topbar"><button class="back" data-go="home" aria-label="처음으로"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>공부 · 벌금 현황</h1></div>
+  <div class="topbar"><button class="back" data-go="home" aria-label="처음으로"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>공부 통계</h1></div>
   <div class="stats" id="mystats"></div>
 </section>
 
@@ -106,13 +106,42 @@
 </section>
 
 <!-- 설정 -->
+<section class="view page" id="v-fines">
+  <div class="topbar"><button class="back" data-go="home" aria-label="처음으로"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>벌금</h1></div>
+  <div class="card pot"><span>내 누적 벌금 (모든 카테고리)</span><span class="num" id="fn-total">0원</span></div>
+  <button class="btn addbtn" id="fn-open">＋ 벌금 카테고리 만들기</button>
+  <div class="card" id="fn-new" hidden>
+    <label class="fl">카테고리 이름<input type="text" id="fn-name" maxlength="20" placeholder="예: 수학 스터디 벌금"></label>
+    <p class="fl" style="margin:14px 0 0">함께할 친구 (서로 친구인 사람만)</p><div id="fn-pick"></div>
+    <button class="go" id="fn-make" style="width:100%;margin-top:14px">만들기</button><p class="msg bad" id="fn-msg"></p>
+    <p class="note" style="margin:6px 0 0">금액은 만든 다음 카테고리 안에서 정해요</p>
+  </div>
+  <div id="fn-list"></div>
+</section>
+
+<section class="view page" id="v-fgroup">
+  <div class="topbar"><button class="back" data-go="fines" aria-label="벌금 목록으로"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="fg-name">카테고리</h1></div>
+  <div class="card pot"><span>모인 벌금</span><span class="num" id="fg-pot">0원</span></div>
+  <div id="fg-mem"></div>
+  <h3 class="gh">벌금 금액</h3>
+  <form class="card gf" id="fg-form">
+    <label style="grid-column:1/-1">카테고리 이름<input type="text" id="fg-rn" maxlength="20"></label>
+    <div id="fg-amt" style="display:contents"></div>
+    <div style="grid-column:1/-1"><button class="go" type="submit" id="fg-save" style="width:100%">금액 저장</button><p class="note" id="fg-note" style="text-align:center;margin:8px 0 0"></p></div>
+  </form>
+  <div class="card" id="fg-add"><h3 style="margin:0 0 4px;font-size:16px">친구 넣기</h3><div id="fg-pick"></div></div>
+  <p class="note" id="fg-msg" style="text-align:center"></p>
+  <p class="note" style="margin:0 6px">공부 부족분은 분 단위로 비례해서 계산해요. 주간(월~일)·월간 벌금은 그 기간이 끝난 다음 날 매겨지고, 면제권을 쓴 날은 벌금이 없어요. 각자의 목표는 설정에서 정해요.</p>
+  <button class="danger" id="fg-leave">카테고리 나가기</button>
+</section>
+
 <section class="view page" id="v-goals">
   <div class="topbar"><button class="back" id="gback" aria-label="뒤로"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="g-title">설정</h1></div>
   <div id="gmenu">
     <div class="flist">
       <button type="button" class="fname smenu" data-sec="info"><span><b>내 정보</b><small id="sm-info">이름 · 친구 찾기 이름 · 이메일</small></span><svg class="ico" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
       <button type="button" class="fname smenu" data-sec="goal"><span><b>내 목표</b><small id="sm-goal">기상 · 하루 · 주간 · 월간 목표</small></span><svg class="ico" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-      <button type="button" class="fname smenu" data-sec="fine"><span><b>벌금 규칙</b><small id="sm-fine">항목별 벌금 · 면제권</small></span><svg class="ico" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      
       <button type="button" class="fname smenu" data-sec="dday"><span><b>디데이</b><small id="sm-dday">시험 이름과 날짜</small></span><svg class="ico" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
     <button class="danger" id="logout">로그아웃</button>
@@ -130,17 +159,7 @@
       <label>월간 공부 목표 (시간, 0이면 안 씀)<input type="number" id="g-month" min="0" max="744" step="1"></label>
       <label class="ck"><input type="checkbox" id="g-plan">계획을 모두 지켜야 성공</label>
       <label class="ck"><input type="checkbox" id="g-miss">기록을 안 한 날도 벌금</label>
-    </div>
-    <div class="gsec" data-sec="fine">
-      <label>늦잠 기본 벌금 (원)<input type="number" id="f-wake" min="0" step="100"></label>
-      <label>늦잠 10분마다 추가 (원)<input type="number" id="f-wake10" min="0" step="100"></label>
-      <label>하루 공부 부족 1시간당 (원)<input type="number" id="f-study" min="0" step="100"></label>
-      <label>못 지킨 계획 1개당 (원)<input type="number" id="f-plan" min="0" step="100"></label>
-      <label>기록 안 한 날 (원)<input type="number" id="f-miss" min="0" step="100"></label>
-      <label>주간 목표 부족 1시간당 (원)<input type="number" id="f-week" min="0" step="100"></label>
-      <label>월간 목표 부족 1시간당 (원)<input type="number" id="f-month" min="0" step="100"></label>
       <label>한 달 면제권 (장)<input type="number" id="f-pass" min="0" max="31" step="1"></label>
-      <p class="note" style="grid-column:1/-1;margin:0">공부 부족분은 분 단위로 비례해서 계산해요. 주간(월~일)·월간 벌금은 그 기간이 끝난 다음 날 매겨지고, 면제권을 쓴 날만큼 목표가 줄어요.</p>
     </div>
     <div class="gsec" data-sec="dday">
       <label>디데이 이름<input type="text" id="g-ddt" maxlength="20" placeholder="예: 수능"></label>
@@ -150,4 +169,5 @@
   </form>
 </section>
 
+<div id="zoom" hidden><img alt="플래너 사진 크게 보기"></div>
 </body></html>

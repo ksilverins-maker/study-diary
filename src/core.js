@@ -8,13 +8,13 @@
 */
 import {initializeApp} from 'firebase/app';
 import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,sendPasswordResetEmail,connectAuthEmulator} from 'firebase/auth';
-import {getFirestore,connectFirestoreEmulator,doc,setDoc,getDoc,getDocs,collection,query,where,onSnapshot,writeBatch} from 'firebase/firestore';
+import {getFirestore,connectFirestoreEmulator,doc,setDoc,getDoc,getDocs,addDoc,deleteDoc,updateDoc,collection,query,where,onSnapshot,writeBatch} from 'firebase/firestore';
 
 /*__HELPERS__*/
 
-const PAGES=['home','record','calendar','stats','friends','friend','goals','join','auth'];
+const PAGES=['home','record','calendar','stats','friends','friend','goals','fines','fgroup','join','auth'];
 let me=null,prof=null,profLoaded=false,fs=null,auth=null,signingUp=false;
-const S={dir:{},days:{},fp:{},shares:{},view:null,friend:null,date:today(),month:null,page:'home',from:'home',reqs:[]};
+const S={dir:{},days:{},fp:{},shares:{},view:null,friend:null,date:today(),month:null,page:'home',from:'home',reqs:[],groups:{},gf:{},grp:null};
 S.month=pd(S.date.slice(0,8)+'01');
 const dirty=new Set(),tmr={},unsub={};
 const stat=t=>{const e=$('#st');if(e)e.textContent=t};
@@ -43,6 +43,7 @@ function go(p,push){
   else if(profLoaded&&!prof)p='join';
   else if(p==='auth'||p==='join')p='home';
   if(p==='friend'&&!friends().includes(S.friend))p='friends';
+  if(p==='fgroup'&&!S.groups[S.grp])p='fines';
   if(p==='record'){if(S.page!=='record')S.from=S.page;S.step=null}
   if(p==='goals'&&S.page!=='goals')S.gsec=null;
   if(p==='calendar'||p==='stats')S.view=me;
@@ -180,10 +181,9 @@ function fillGoals(){
   for(const[id,k]of FM)$('#'+id).value=F[k];
   $('#sm-info').textContent=tagOf(me);
   $('#sm-goal').textContent=`${g.wakeBy||'—'} 기상 · 하루 ${hm(g.studyMin)}`+(g.weekMin?` · 주 ${hm(g.weekMin)}`:'')+(g.monthMin?` · 월 ${hm(g.monthMin)}`:'');
-  $('#sm-fine').textContent=`늦잠 ${won(F.fWake)} · 공부 1시간 ${won(F.fStudy)} · 면제권 ${F.passes}장`;
   $('#sm-dday').textContent=prof.dday?.date?`${prof.dday.title||'디데이'} · ${prof.dday.date}`:'아직 안 정했어요';
 }
-const GT={info:'내 정보',goal:'내 목표',fine:'벌금 규칙',dday:'디데이'};
+const GT={info:'내 정보',goal:'내 목표',dday:'디데이'};
 function openSec(k,quiet){
   S.gsec=k;if(!quiet)$('#gmsg').textContent='';
   if(k){document.activeElement?.blur();fillGoals()}
@@ -210,7 +210,7 @@ $('#gform').addEventListener('submit',async e=>{
 });
 
 /* ---------- 기록 저장 ---------- */
-function queue(d){dirty.add(d);clearTimeout(tmr[d]);tmr[d]=setTimeout(()=>flush(d),700)}
+function queue(d){dirty.add(d);pubSoon();clearTimeout(tmr[d]);tmr[d]=setTimeout(()=>flush(d),700)}
 async function flush(d){
   dirty.delete(d);
   try{await setDoc(doc(fs,'users',me,'days',d),{...S.days[me][d],at:Date.now()});stat('')}
@@ -225,10 +225,12 @@ function renderPage(){
   else if(p==='stats'){if(prof)$('#mystats').innerHTML=statsHTML(me)}
   else if(p==='friends'){if(prof)renderFriends()}
   else if(p==='friend'){if(friends().includes(S.friend))renderFriend();else go('friends')}
+  else if(p==='fines'){if(prof)renderFines()}
+  else if(p==='fgroup'){if(S.groups[S.grp])renderGroup();else go('fines')}
   else if(p==='goals'){if(!S.gsec)openSec(null,true);fillGoals()}
 }
 const typing=()=>{const a=document.activeElement;return a&&a.tagName==='INPUT'&&a.type!=='checkbox'&&!!a.closest('.view.on')};
-const rerender=()=>{if(!typing())renderPage()};
+const rerender=()=>{pubSoon();if(!typing())renderPage()};
 function stopAll(){for(const k in unsub){unsub[k]();delete unsub[k]}}
 /* 친구 기록: 내가 추가했고 + 나를 추가한 사람만 구독 */
 function syncFriendDays(){
@@ -257,7 +259,127 @@ function startData(){
     S.fp=fp;S.shares=Object.fromEntries(Object.keys(fp).map(k=>[k,true]));S.reqs=Object.keys(fp);
     syncFriendDays();rerender();
   },()=>{});
+  unsub.grp=onSnapshot(query(collection(fs,'groups'),where('members','array-contains',me)),s=>{
+    const m={};for(const x of s.docs)m[x.id]=x.data();S.groups=m;
+    for(const k of Object.keys(unsub))if(k.startsWith('g:')&&!m[k.slice(2)]){unsub[k]();delete unsub[k];delete S.gf[k.slice(2)]}
+    for(const id in m)if(!unsub['g:'+id])unsub['g:'+id]=onSnapshot(collection(fs,'groups',id,'fines'),s2=>{S.gf[id]={};for(const d of s2.docs)S.gf[id][d.id]=d.data();rerender()},()=>{});
+    loadDir([...new Set(Object.values(m).flatMap(g=>g.members||[]))].filter(i=>i!==me)).then(rerender);
+    rerender();pubSoon();
+  },()=>{});
 }
+
+
+
+/* ---------- 플래너 사진: 작게 줄여서 Firestore에 저장 ---------- */
+const photos={};
+function photoOf(uid,d){
+  const k=uid+'|'+d;
+  if(photos[k]===undefined){photos[k]='loading';getDoc(doc(fs,'users',uid,'photos',d)).then(s=>{photos[k]=s.exists()?s.data().img:'none';rerender()}).catch(()=>{photos[k]='none';rerender()})}
+  return photos[k];
+}
+async function shrink(file){
+  const url=URL.createObjectURL(file);
+  const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
+  let side=1400,q=.72,out='';
+  for(let n=0;n<6;n++){
+    const k=Math.min(1,side/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
+    c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);
+    if(out.length<850000)break;side*=.8;q=Math.max(.5,q-.06);
+  }
+  URL.revokeObjectURL(url);return out;
+}
+async function savePhoto(file){
+  const m=()=>$('#phmsg'),d=S.date;if(m())m().textContent='사진 올리는 중…';
+  try{const img=await shrink(file);await setDoc(doc(fs,'users',me,'photos',d),{img});photos[me+'|'+d]=img;
+    const r=myRec();r.photo=true;changed()}
+  catch(err){if(m())m().textContent='사진을 올리지 못했어요. 다른 사진으로 해 주세요'}
+}
+async function delPhoto(){
+  const d=S.date;try{await deleteDoc(doc(fs,'users',me,'photos',d))}catch(err){}
+  photos[me+'|'+d]='none';const r=myRec();r.photo=false;r.photoOk=false;changed();
+}
+document.addEventListener('click',e=>{
+  const z=e.target.closest('[data-zoom]');if(z){const o=$('#zoom');o.querySelector('img').src=z.querySelector('img').src;o.hidden=false;return}
+  if(e.target.closest('#zoom'))$('#zoom').hidden=true;
+});
+/* ---------- 벌금 카테고리 ---------- */
+const GL=[['fWake','늦잠 기본 벌금'],['fWake10','늦잠 10분마다 추가'],['fStudy','하루 공부 부족 1시간당'],['fPlan','못 지킨 계획 1개당'],['fMiss','기록 안 한 날'],['fWeek','주간 목표 부족 1시간당'],['fMonth','월간 목표 부족 1시간당']];
+const pub={};let pubT;
+function pubSoon(){clearTimeout(pubT);pubT=setTimeout(publishFines,1200)}
+/* 내 벌금 합계만 카테고리에 올려요(기록 내용은 올리지 않아요) */
+function publishFines(){
+  if(!me||!profLoaded||!S.days[me])return;
+  for(const g of grpsOf(me)){
+    const x=totals(me,gRules(g),gStart(g,me)),v={total:x.fine,cats:x.cats},js=JSON.stringify(v);
+    if(pub[g.id]===js||JSON.stringify({total:S.gf[g.id]?.[me]?.total,cats:S.gf[g.id]?.[me]?.cats})===js){pub[g.id]=js;continue}
+    pub[g.id]=js;setDoc(doc(fs,'groups',g.id,'fines',me),{...v,at:today()}).catch(()=>{delete pub[g.id]});
+  }
+}
+const fineOf=(gid,uid)=>{const g=S.groups[gid];if(uid===me)return totals(me,gRules(g),gStart(g,me)).fine;return S.gf[gid]?.[uid]?.total||0};
+const mutual=()=>friends().filter(i=>S.shares[i]);
+function pickHTML(ids,sel){return ids.length?`<div class="chips pick">${ids.map(i=>`<button type="button" data-pick="${esc(i)}" aria-pressed="${sel.has(i)}">${esc(nameOf(i))}</button>`).join('')}</div>`:'<p class="note" style="margin:6px 0 0">서로 친구인 사람이 없어요. 친구를 먼저 추가해 주세요</p>'}
+let newSel=new Set(),addSel=new Set();
+function renderFines(){
+  const gs=grpsOf(me),mine=gs.reduce((a,g)=>a+fineOf(g.id,me),0);
+  $('#fn-total').textContent=won(mine);
+  $('#fn-list').innerHTML=gs.length?`<div class="flist">`+gs.map(g=>{const pot=g.members.reduce((a,u)=>a+fineOf(g.id,u),0);
+    return `<button class="fname gitem" data-grp="${esc(g.id)}"><span><b>${esc(g.name)}</b><small>${g.members.map(u=>esc(u===me?'나':nameOf(u))).join(', ')}</small></span><span class="gr"><b>${won(pot)}</b><small>내 벌금 ${won(fineOf(g.id,me))}</small></span></button>`}).join('')+'</div>'
+    :`<div class="card" style="text-align:center"><p style="margin:0;font-weight:700">아직 벌금 카테고리가 없어요</p><p class="note" style="margin:4px 0 0">카테고리를 만들어야 벌금이 쌓여요</p></div>`;
+  if(!$('#fn-new').hidden)$('#fn-pick').innerHTML=pickHTML(mutual(),newSel);
+}
+function renderGroup(){
+  const id=S.grp,g={id,...S.groups[id]},own=g.owner===me,F=gRules(g);
+  $('#fg-name').textContent=g.name;
+  const rows=g.members.map(u=>[u,fineOf(id,u)]).sort((a,b)=>b[1]-a[1]),pot=rows.reduce((a,x)=>a+x[1],0);
+  $('#fg-pot').textContent=won(pot);
+  $('#fg-mem').innerHTML=`<h3 class="gh">들어 있는 사람 ${rows.length}명</h3><div class="flist">`+rows.map(([u,a])=>`<div class="fname mrow"><span><b>${esc(u===me?nameOf(me)+' (나)':nameOf(u))}</b>${u===g.owner?'<small>만든 사람</small>':''}</span><b class="fa">${won(a)}</b></div>`).join('')+'</div>';
+  const fm=$('#fg-form');
+  if(!fm.contains(document.activeElement)){
+    $('#fg-rn').value=g.name;$('#fg-rn').disabled=!own;
+    $('#fg-amt').innerHTML=GL.map(([k,l])=>`<label>${l} (원)<input type="number" min="0" step="100" data-amt="${k}" value="${F[k]}"${own?'':' disabled'}></label>`).join('');
+  }
+  $('#fg-save').hidden=!own;$('#fg-note').textContent=own?'':'금액은 카테고리를 만든 사람이 정해요';
+  const cand=mutual().filter(i=>!g.members.includes(i));
+  $('#fg-add').hidden=!own;if(own&&!$('#fg-add').contains(document.activeElement))$('#fg-pick').innerHTML=cand.length?pickHTML(cand,addSel)+'<button class="go" id="fg-addgo" style="width:100%;margin-top:12px">선택한 친구 넣기</button>':'<p class="note" style="margin:6px 0 0">더 넣을 수 있는 친구가 없어요 (서로 친구인 사람만 넣을 수 있어요)</p>';
+  $('#fg-leave').textContent=own?(g.members.length>1?'카테고리 나가기 (다른 사람에게 넘겨요)':'카테고리 삭제'):'카테고리 나가기';
+}
+$('#v-fines').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.grp){S.grp=b.dataset.grp;go('fgroup',true)}
+  else if(b.id==='fn-open'){const n=$('#fn-new');n.hidden=!n.hidden;newSel=new Set();$('#fn-msg').textContent='';renderFines();if(!n.hidden)$('#fn-name').focus()}
+  else if(b.dataset.pick){const i=b.dataset.pick;newSel.has(i)?newSel.delete(i):newSel.add(i);b.setAttribute('aria-pressed',newSel.has(i))}
+  else if(b.id==='fn-make'){
+    const name=$('#fn-name').value.trim(),m=$('#fn-msg');if(!name){m.textContent='카테고리 이름을 적어 주세요';return}
+    const mem=[me,...newSel],t=today();b.disabled=true;
+    try{const ref=await addDoc(collection(fs,'groups'),{name,owner:me,members:mem,since:Object.fromEntries(mem.map(u=>[u,t])),rules:Object.fromEntries(AMT.map(k=>[k,RDEF[k]])),created:t});
+      $('#fn-name').value='';$('#fn-new').hidden=true;S.grp=ref.id;S.groups[ref.id]={name,owner:me,members:mem,since:{},rules:{}};go('fgroup',true)}
+    catch(err){m.textContent='만들지 못했어요. 잠시 뒤 다시 해 주세요'}
+    b.disabled=false;
+  }
+});
+$('#v-fgroup').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;const id=S.grp,g=S.groups[id];if(!g)return;
+  if(b.dataset.pick){const i=b.dataset.pick;addSel.has(i)?addSel.delete(i):addSel.add(i);b.setAttribute('aria-pressed',addSel.has(i))}
+  else if(b.id==='fg-addgo'){if(!addSel.size)return;const t=today(),since={...(g.since||{})};for(const u of addSel)since[u]=t;
+    try{await updateDoc(doc(fs,'groups',id),{members:[...g.members,...addSel],since});addSel=new Set();$('#fg-msg').textContent='넣었어요!'}catch(err){$('#fg-msg').textContent='넣지 못했어요'}}
+  else if(b.id==='fg-leave'){
+    if(b.dataset.sure!=='1'){b.dataset.sure='1';const o=b.textContent;b.textContent='정말요? 한 번 더 누르면 진행해요';setTimeout(()=>{b.dataset.sure='';b.textContent=o},3000);return}
+    const rest=g.members.filter(u=>u!==me);
+    try{
+      if(g.owner===me&&!rest.length)await deleteDoc(doc(fs,'groups',id));
+      else if(g.owner===me)await updateDoc(doc(fs,'groups',id),{members:rest,owner:rest[0]});
+      else await updateDoc(doc(fs,'groups',id),{members:rest});
+      delete S.groups[id];go('fines',true)}
+    catch(err){$('#fg-msg').textContent='처리하지 못했어요. 잠시 뒤 다시 해 주세요'}
+  }
+});
+$('#fg-form').addEventListener('submit',async e=>{
+  e.preventDefault();const id=S.grp,g=S.groups[id];if(!g||g.owner!==me)return;
+  const rules={};for(const x of document.querySelectorAll('[data-amt]'))rules[x.dataset.amt]=Math.max(0,Math.round(+x.value||0));
+  const name=$('#fg-rn').value.trim()||g.name;
+  try{await updateDoc(doc(fs,'groups',id),{rules,name});document.activeElement?.blur();$('#fg-msg').textContent='저장했어요!'}catch(err){$('#fg-msg').textContent='저장하지 못했어요'}
+});
 
 /* ---------- 시작 ---------- */
 const cfg=window.FIREBASE_CONFIG;
@@ -267,6 +389,6 @@ else{
   if(window.USE_EMULATOR){connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(fs,'127.0.0.1',8080)}
   onAuthStateChanged(auth,u=>{
     if(u){me=u.uid;S.view=me;if(!signingUp)startData()}
-    else{stopAll();me=null;prof=null;profLoaded=false;S.days={};S.fp={};S.dir={};S.shares={};S.reqs=[];S.page='home';S.date=today();if(location.hash)history.replaceState(null,'',location.pathname);go('auth')}
+    else{stopAll();me=null;prof=null;profLoaded=false;S.days={};S.fp={};S.dir={};S.shares={};S.reqs=[];S.groups={};S.gf={};for(const k in pub)delete pub[k];S.page='home';S.date=today();for(const k in photos)delete photos[k];if(location.hash)history.replaceState(null,'',location.pathname);go('auth')}
   });
 }

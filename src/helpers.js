@@ -12,7 +12,7 @@ const WD=['일','월','화','수','목','금','토'];
 const MOODS=['너무 힘들었다','내일은 더 열심히','뿌듯한 하루','그럭저럭 괜찮았다','집중이 안 됐다'];
 const DEF={wakeBy:'07:00',studyMin:360,weekMin:0,monthMin:0,planAll:true,missFine:false};
 const RDEF={fWake:1000,fWake10:500,fStudy:1000,fPlan:1000,fMiss:3000,fWeek:1000,fMonth:1000,passes:2};
-const FM=[['f-wake','fWake'],['f-wake10','fWake10'],['f-study','fStudy'],['f-plan','fPlan'],['f-miss','fMiss'],['f-week','fWeek'],['f-month','fMonth'],['f-pass','passes']];
+const FM=[['f-pass','passes']];
 const r10=x=>Math.round(x/10)*10;
 const mins=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};
 const shortWon=a=>a>=10000?(Math.round(a/1000)/10)+'만':a>=1000?(Math.round(a/100)/10)+'천':a+'원';
