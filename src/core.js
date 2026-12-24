@@ -12,9 +12,9 @@ import {getFirestore,connectFirestoreEmulator,doc,setDoc,getDoc,getDocs,addDoc,d
 
 /*__HELPERS__*/
 
-const PAGES=['home','record','calendar','stats','friends','friend','goals','fines','fgroup','join','auth'];
+const PAGES=['home','record','calendar','stats','friends','friend','goals','fines','fgroup','week','join','auth'];
 let me=null,prof=null,profLoaded=false,fs=null,auth=null,signingUp=false;
-const S={dir:{},days:{},fp:{},shares:{},view:null,friend:null,date:today(),month:null,page:'home',from:'home',reqs:[],groups:{},gf:{},grp:null};
+const S={dir:{},days:{},fp:{},shares:{},view:null,friend:null,date:today(),month:null,page:'home',from:'home',reqs:[],groups:{},gf:{},grp:null,weeks:{},wk:null};
 S.month=pd(S.date.slice(0,8)+'01');
 const dirty=new Set(),tmr={},unsub={};
 const stat=t=>{const e=$('#st');if(e)e.textContent=t};
@@ -46,6 +46,7 @@ function go(p,push){
   if(p==='fgroup'&&!S.groups[S.grp])p='fines';
   if(p==='record'){if(S.page!=='record')S.from=S.page;S.step=null}
   if(p==='goals'&&S.page!=='goals')S.gsec=null;
+  if(p==='week'&&S.page!=='week')S.wk=wkStart(today());
   if(p==='calendar'||p==='stats')S.view=me;
   if(p==='friend')S.view=S.friend;
   if(p==='record'&&S.from==='home')S.view=me;
@@ -172,7 +173,7 @@ function renderFriend(){
   if(!S.shares[uid]){$('#f-body').innerHTML=`<div class="card" style="text-align:center">${av(uid).replace('class="av"','class="av" style="margin:0 auto 10px"')}<h2>${esc(nameOf(uid))}</h2><p class="note">${esc(tagOf(uid))}</p><p style="margin:12px 0 0">아직 ${esc(nameOf(uid))}님이 나를 친구로 추가하지 않았어요.<br>친구가 <b>${esc(tagOf(me))}</b>로 나를 추가하면 기록이 보여요.</p></div>`;return}
   const dd=S.fp[uid]?.dday;
   $('#f-body').innerHTML=`<div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:14px">${av(uid)}<div><h2>${esc(nameOf(uid))}의 오늘</h2><p class="note" style="margin:0">${esc(tagOf(uid))} · ${fmtD(t)}${dd?.date?` · ${esc(dd.title||'디데이')} D-${Math.round((pd(dd.date)-pd(t))/864e5)}`:''}</p></div></div>${dayHTML(uid,t)}</div>
-   <div class="stats">${statsHTML(uid)}</div><div class="calbox"></div>`;
+   ${wkGoalsView(uid,wkStart(t))}<div class="stats">${statsHTML(uid)}</div><div class="calbox"></div>`;
   renderCal($('#f-body .calbox'),uid);
 }
 
@@ -215,6 +216,12 @@ $('#gform').addEventListener('submit',async e=>{
   catch(err){$('#gmsg').textContent='저장하지 못했어요. 잠시 뒤 다시 해 주세요.'}
 });
 
+/* ---------- 주간 목표 저장 ---------- */
+let wkDirty=null,wkT=0;
+function saveWeek(wk){wkDirty=wk;clearTimeout(wkT);wkT=setTimeout(async()=>{
+  try{await setDoc(doc(fs,'users',me,'weeks',wk),{goals:S.weeks[me][wk].goals,at:Date.now()});wkDirty=null;stat('')}
+  catch(e){stat('저장하지 못했어요 — 인터넷 연결을 확인해 주세요')}},500)}
+
 /* ---------- 기록 저장 ---------- */
 function queue(d){dirty.add(d);pubSoon();clearTimeout(tmr[d]);tmr[d]=setTimeout(()=>flush(d),700)}
 async function flush(d){
@@ -233,17 +240,23 @@ function renderPage(){
   else if(p==='friend'){if(friends().includes(S.friend))renderFriend();else go('friends')}
   else if(p==='fines'){if(prof)renderFines()}
   else if(p==='fgroup'){if(S.groups[S.grp])renderGroup();else go('fines')}
+  else if(p==='week'){if(prof)renderWeek()}
   else if(p==='goals'){if(!S.gsec)openSec(null,true);fillGoals()}
 }
 const typing=()=>{const a=document.activeElement;return a&&a.tagName==='INPUT'&&a.type!=='checkbox'&&!!a.closest('.view.on')};
 const rerender=()=>{pubSoon();if(!typing())renderPage()};
 function stopAll(){for(const k in unsub){unsub[k]();delete unsub[k]}}
+/* 친구가 막 수락한 순간엔 서버가 아직 몰라서 거절될 수 있어요 → 잠시 뒤 몇 번 다시 */
+const retries={};
+function retryLater(k){delete unsub[k];if((retries[k]=(retries[k]||0)+1)<=4)setTimeout(()=>{if(me)syncFriendDays()},1500*retries[k])}
 /* 친구 기록: 내가 추가했고 + 나를 추가한 사람만 구독 */
 function syncFriendDays(){
   const want=new Set(friends().filter(i=>S.shares[i]));
-  for(const k of Object.keys(unsub))if(k.startsWith('d:')&&!want.has(k.slice(2))){unsub[k]();delete unsub[k];delete S.days[k.slice(2)]}
+  for(const k of Object.keys(unsub))if((k.startsWith('d:')||k.startsWith('w:'))&&!want.has(k.slice(2))){unsub[k]();delete unsub[k];delete S.days[k.slice(2)];delete S.weeks[k.slice(2)]}
+  for(const f of want)if(!unsub['w:'+f])unsub['w:'+f]=onSnapshot(collection(fs,'users',f,'weeks'),s=>{
+    const m={};for(const x of s.docs)m[x.id]=x.data();S.weeks[f]=m;rerender()},()=>retryLater('w:'+f));
   for(const f of want)if(!unsub['d:'+f])unsub['d:'+f]=onSnapshot(collection(fs,'users',f,'days'),s=>{
-    const m={};for(const x of s.docs)m[x.id]=x.data();S.days[f]=m;rerender()},()=>{});
+    const m={};for(const x of s.docs)m[x.id]=x.data();S.days[f]=m;rerender()},()=>retryLater('d:'+f));
   loadDir(friends()).then(rerender);
 }
 function startData(){
@@ -255,6 +268,10 @@ function startData(){
     syncFriendDays();
     if(!was&&profLoaded)go(location.hash.slice(1)&&!['friend','record','auth','join'].includes(location.hash.slice(1))?location.hash.slice(1):'home');else rerender();
   },()=>stat('정보를 불러오지 못했어요'));
+  unsub.weeks=onSnapshot(collection(fs,'users',me,'weeks'),s=>{
+    const m={};for(const x of s.docs)m[x.id]=x.data();
+    if(wkDirty)m[wkDirty]=S.weeks[me]?.[wkDirty];S.weeks[me]=m;rerender();
+  },()=>{});
   unsub.days=onSnapshot(collection(fs,'users',me,'days'),s=>{
     const m={};for(const x of s.docs)m[x.id]=x.data();
     for(const d of dirty)if(S.days[me]?.[d])m[d]=S.days[me][d];
@@ -406,6 +423,6 @@ else{
   if(window.USE_EMULATOR){connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(fs,'127.0.0.1',8080)}
   onAuthStateChanged(auth,u=>{
     if(u){me=u.uid;S.view=me;if(!signingUp)startData()}
-    else{stopAll();me=null;prof=null;profLoaded=false;S.days={};S.fp={};S.dir={};S.shares={};S.reqs=[];S.groups={};S.gf={};for(const k in pub)delete pub[k];S.page='home';S.date=today();for(const k in photos)delete photos[k];if(location.hash)history.replaceState(null,'',location.pathname);go('auth')}
+    else{stopAll();me=null;prof=null;profLoaded=false;S.days={};S.fp={};S.dir={};S.shares={};S.reqs=[];S.groups={};S.gf={};S.weeks={};for(const k in pub)delete pub[k];S.page='home';S.date=today();for(const k in photos)delete photos[k];if(location.hash)history.replaceState(null,'',location.pathname);go('auth')}
   });
 }

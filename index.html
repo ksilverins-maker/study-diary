@@ -57,6 +57,7 @@
     <div class="ring"><svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="32" fill="none" stroke="var(--soft)" stroke-width="8"/><circle id="rg" cx="38" cy="38" r="32" fill="none" stroke="var(--btn)" stroke-width="8" stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="201"/></svg><b id="rgp">0%</b></div>
     <div><h2 id="tc-h">오늘 공부 <span>0분</span></h2><p class="hres" id="hres"></p></div>
   </div>
+  <button class="wkbar" data-go="week"><span><b>이번 주 목표</b><small id="h-wk">목표 세우기</small></span><svg class="ico" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   <div class="acts">
     <button class="btn main" data-go="record" data-today="1"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></span><span id="h-go">오늘 기록하기</span></button>
     <button class="btn" data-go="calendar"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span><span>내 달력<small>날짜별 기록</small></span></button>
@@ -71,6 +72,12 @@
 <section class="view page" id="v-record">
   <div class="topbar"><button class="back" data-back="1" aria-label="뒤로"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>기록</h1></div>
   <div class="card" id="ed" aria-live="polite"></div>
+</section>
+
+<!-- 이번 주 목표 -->
+<section class="view page" id="v-week">
+  <div class="topbar"><button class="back" data-go="home" aria-label="처음으로"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>주간 목표</h1></div>
+  <div id="wkbox"></div>
 </section>
 
 <!-- 내 달력 -->

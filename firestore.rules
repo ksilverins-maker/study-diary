@@ -32,6 +32,12 @@ service cloud.firestore {
         allow read: if isMe(uid) || mutual(uid);
         allow write: if isMe(uid) && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
       }
+      // 주간 목표 (월요일 날짜)
+      match /weeks/{wk} {
+        allow read: if isMe(uid) || mutual(uid);
+        allow write: if isMe(uid) && wk.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.goals is list && request.resource.data.goals.size() <= 20;
+      }
       // 플래너 사진 (작게 줄인 사진)
       match /photos/{day} {
         allow read: if isMe(uid) || mutual(uid);

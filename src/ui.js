@@ -14,6 +14,8 @@ function renderHome(){
   $('#hres').style.color=j.f.length?'var(--hot)':'var(--blue)';
   $('#h-go').textContent='기록하기';
   $('#h-fine').textContent=grpsOf(me).length?'누적 '+won(totalsAll(me).fine):'카테고리 만들기';
+  const wg=(S.weeks[me]?.[wkStart(t)]?.goals)||[];
+  $('#h-wk').textContent=wg.length?`${wg.filter(x=>x.d).length}/${wg.length} 달성`:'목표 세우기';
   const f=mates(),q=incoming().length;
   $('#h-frs').innerHTML=(f.length?`친구 ${f.length}명`:'친구 추가하기')+(q?`<span class="badge">${q}</span>`:'');
 }
@@ -35,16 +37,18 @@ function statsHTML(uid){
 function dayHTML(uid,d){
   const r=rec(uid,d),j=judgeAll(uid,d);
   if(!r)return `<p class="note">${j.f.length?`기록이 없어요 · 벌금 ${won(sum(j.f))}`:'이 날은 기록이 없어요'}</p>`;
-  return `<dl class="kv"><dt>기상</dt><dd>${esc(r.wake||'—')}</dd><dt>공부</dt><dd>${r.study!=null?hm(r.study):'—'}</dd><dt>한 줄 후기</dt><dd>${esc(r.review||'—')}</dd><dt>벌금</dt><dd class="f">${j.pass?'면제권':j.done?won(sum(j.f)):'판정 전'}</dd></dl>
+  return `<dl class="kv"><dt>기상</dt><dd>${esc(r.wake||'—')}</dd><dt>공부</dt><dd>${r.study!=null?hm(r.study):'—'}</dd><dt>만족도</dt><dd>${r.sat!=null?r.sat+'%':'—'}</dd><dt>한 줄 후기</dt><dd>${esc(r.review||'—')}</dd><dt>벌금</dt><dd class="f">${j.pass?'면제권':j.done?won(sum(j.f)):'판정 전'}</dd></dl>
    ${r.plan.length?`<p style="margin:12px 0 0;font-weight:600">계획 ${r.plan.filter(p=>p.d).length}/${r.plan.length}</p><ul class="plist">${r.plan.map(p=>`<li class="${p.d?'d':''}"><i>${p.d?'✓':''}</i><span>${esc(p.t)}</span></li>`).join('')}</ul>`:''}
    ${ttCount(r)?`<p style="margin:12px 0 6px;font-weight:600">집중 시간표 · ${hm(ttCount(r)*10)}</p>${ttHTML(r,false)}`:''}
    ${r.photo?`<p style="margin:12px 0 0;font-weight:600">플래너 사진 ${night(r)?(r.photoOk?'· 다 지켰어요 ✓':'· 다 못 지켰어요'):''}</p>${photoBox(uid,d,false)}`:''}`;
 }
 
-/* ---------- 집중 시간표 (7시~새벽 3시, 한 칸 10분) ---------- */
-const TT0=7,TTN=20,ttCount=r=>(r?.tt||'').split('1').length-1;
+/* ---------- 집중 시간표 (5시~새벽 2시, 한 칸 10분) ---------- */
+const TT0=5,TTN=21;
+const ttS=r=>!r?.tt?'':r.tt0===5?r.tt:'0'.repeat(12)+r.tt;  /* 예전 기록(7시 시작)은 두 줄 밀어서 */
+const ttCount=r=>ttS(r).split('1').length-1;
 function ttHTML(r,edit){
-  const s=r.tt||'';let a=0,b=TTN-1;
+  const s=ttS(r);let a=0,b=TTN-1;
   if(!edit){while(a<b&&!s.slice(a*6,a*6+6).includes('1'))a++;while(b>a&&!s.slice(b*6,b*6+6).includes('1'))b--}
   let h='';
   for(let i=a;i<=b;i++){h+=`<b class="tth">${(TT0+i)%24}</b>`;for(let k=0;k<6;k++){const n=i*6+k;h+=`<i class="${s[n]==='1'?'on':''}" data-t="${n}"></i>`}}
@@ -77,7 +81,7 @@ function resultHTML(d,r){
      ${tile(0,'기상',esc(r.wake||'—'),['기상'],!!r.wake)}
      ${tile(3,'공부',r.study!=null?hm(r.study):'—',['공부시간'],r.study!=null&&r.study>=g.studyMin)}
      ${tile(4,'계획',planVal,['계획'],(pl||r.photo)&&night(r))}
-     ${tile(5,'한 줄 후기',r.review?esc(r.review):'—',[],!!r.review)}
+     ${tile(5,'만족도 · 후기',r.sat!=null?r.sat+'%':'—',[],r.sat!=null||!!r.review)}
    </div><p class="note" style="text-align:center;margin:10px 0 0">칸을 누르면 고칠 수 있어요</p>`}
    <button class="go" data-go="home" style="width:100%;margin-top:18px">홈으로</button>
    <div class="psrow"><button id="ps" class="link">${r.pass?'면제권 취소하기':`이 날 면제권 쓰기 · 남은 ${left}장`}</button><span class="note"></span></div>`;
@@ -123,7 +127,11 @@ function renderEd(){
   else if(st===4)body=`<p class="kicker">공부 후</p><h2 class="q">계획은 다 지켰나요?</h2><p class="sub">${r.plan.length||r.photo?`지킨 것을 눌러 체크해요${r.plan.length?` · ${done}/${r.plan.length}`:''}`:'오늘 세운 계획이 없어요'}</p>
     <ul class="plan chk" id="pl">${r.plan.map((p,i)=>`<li class="${p.d?'done':''}"><label><input type="checkbox" data-i="${i}"${p.d?' checked':''}><span>${esc(p.t)}</span></label></li>`).join('')}</ul>
     ${r.photo?`${photoBox(me,d,false)}<ul class="plan chk"><li class="${r.photoOk?'done':''}"><label><input type="checkbox" id="pok"${r.photoOk?' checked':''}><span>플래너 사진의 계획을 다 지켰어요</span></label></li></ul>`:''}${nav(3,5)}`;
-  else if(st===5)body=`<p class="kicker">공부 후</p><h2 class="q">오늘 하루는 어땠나요?</h2><p class="sub">한 줄로 남겨요</p>
+  else if(st===5)body=`<p class="kicker">공부 후</p><h2 class="q">오늘 하루는 어땠나요?</h2>
+    <div class="sat"><div class="sath"><b>오늘의 만족도</b><span id="satv">${r.sat!=null?r.sat+'%':'—'}</span></div>
+    <input type="range" id="sat" min="0" max="100" step="10" value="${r.sat??50}" aria-label="만족도" style="--p:${r.sat??50}%"${r.sat==null?' class="unset"':''}>
+    <div class="satl"><span>0%</span><span>50%</span><span>100%</span></div></div>
+    <p class="sub" style="margin-top:18px">한 줄 후기</p>
     <input type="text" id="rv" maxlength="80" value="${esc(r.review)}" placeholder="직접 쓰거나 아래에서 골라요">
     <div class="chips">${MOODS.map(m=>`<button data-mood="${esc(m)}" aria-pressed="${r.review===m}">${esc(m)}</button>`).join('')}</div>${nav(4,6,'기록 마치기')}`;
   else body=resultHTML(d,r);
@@ -136,7 +144,8 @@ const editable=()=>!!me&&!!prof&&(S.view||me)===me;
 const ed=$('#ed');
 ed.addEventListener('input',e=>{
   if(!editable())return;const t=e.target,r=myRec();
-  if(t.id==='rv'){r.review=t.value;queue(S.date)}
+  if(t.id==='sat'){$('#satv').textContent=t.value+'%';t.style.setProperty('--p',t.value+'%');t.classList.remove('unset')}
+  else if(t.id==='rv'){r.review=t.value;queue(S.date)}
   else if(t.matches('#pl input[type=text]')){r.plan[+t.dataset.i].t=t.value;queue(S.date)}
 });
 ed.addEventListener('change',e=>{
@@ -145,6 +154,7 @@ ed.addEventListener('change',e=>{
   else if(t.id==='sh'||t.id==='smm'){const h=$('#sh').value,m=$('#smm').value;r.study=h===''&&m===''?null:Math.max(0,(+h||0)*60+(+m||0));changed()}
   else if(t.matches('#pl input[type=checkbox]')){r.plan[+t.dataset.i].d=t.checked;changed()}
   else if(t.id==='pok'){r.photoOk=t.checked;changed()}
+  else if(t.id==='sat'){r.sat=+t.value;changed()}
   else if(t.id==='phf'&&t.files[0]){savePhoto(t.files[0]);t.value=''}
   else if(t.id==='rv'||t.matches('#pl input[type=text]'))changed();
 });
@@ -161,6 +171,8 @@ ed.addEventListener('click',e=>{
   else if(b.dataset.mood){r.review=b.dataset.mood;changed()}
   else if(b.id==='phdel'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='한 번 더 누르면 지워요';return}delPhoto()}
 });
+/* 만족도: 처음 그대로(50%) 눌러도 저장되게 */
+ed.addEventListener('pointerup',e=>{if(e.target.id==='sat'&&editable()&&rec(me,S.date)?.sat==null){setTimeout(()=>{const r=myRec();if(r.sat==null){r.sat=+e.target.value;changed()}},50)}});
 /* 시간표 칠하기: 누르고 끌면 여러 칸을 한 번에 칠하거나 지워요 */
 let paint=null;
 ed.addEventListener('pointerdown',e=>{
@@ -173,11 +185,57 @@ addEventListener('pointermove',e=>{
 });
 function endPaint(){
   if(!paint)return;paint=null;const r=myRec(),cells=[...document.querySelectorAll('#tt i')];
-  r.tt=cells.map(c=>c.classList.contains('on')?'1':'0').join('').replace(/0+$/,'');
+  r.tt=cells.map(c=>c.classList.contains('on')?'1':'0').join('').replace(/0+$/,'');r.tt0=5;
   const n=ttCount(r);r.study=n?n*10:null;changed();
 }
 addEventListener('pointerup',endPaint);addEventListener('pointercancel',endPaint);
 ed.addEventListener('keydown',e=>{if(e.target.id==='np'&&e.key==='Enter'){e.preventDefault();$('#ad').click()}});
+
+/* ---------- 주간 목표 ---------- */
+const wkGoals=(uid,wk)=>(S.weeks[uid]?.[wk]?.goals)||[];
+const wkRange=wk=>`${fmtD(wk).replace(/ \(.\)/,'')} ~ ${fmtD(addD(wk,6)).replace(/ \(.\)/,'')}`;
+function wkGoalsView(uid,wk){
+  const gl=wkGoals(uid,wk);if(!gl.length)return '';
+  return `<div class="card"><h2>이번 주 목표 <span class="note">${gl.filter(x=>x.d).length}/${gl.length}</span></h2><ul class="plist">${gl.map(x=>`<li class="${x.d?'d':''}"><i>${x.d?'✓':''}</i><span>${esc(x.t)}</span></li>`).join('')}</ul></div>`;
+}
+function weekDays(uid,wk){
+  const g=goals(uid);let tot=0,ss=[];
+  const cells=[0,1,2,3,4,5,6].map(i=>{const d=addD(wk,i),r=rec(uid,d);tot+=r?.study||0;if(r?.sat!=null)ss.push(r.sat);
+    return `<button class="wd7${d===today()?' t':''}" data-wd="${d}"${d>today()?' disabled':''}><small>${WD[pd(d).getDay()]}</small><b>${r?.study?hShort(r.study):'—'}</b><em>${r?.sat!=null?r.sat+'%':''}</em></button>`}).join('');
+  const avg=ss.length?Math.round(ss.reduce((a,b)=>a+b,0)/ss.length):null;
+  return `<div class="card"><h2>이번 주 기록</h2>
+   <div class="wk7">${cells}</div>
+   <dl class="kv" style="margin-top:12px"><dt>공부</dt><dd>${hm(tot)}${g.weekMin?` / ${hm(g.weekMin)}`:''}</dd><dt>평균 만족도</dt><dd>${avg!=null?avg+'%':'—'}</dd></dl>
+   ${g.weekMin?`<div class="bar" style="margin-top:8px"><i style="width:${Math.min(100,Math.round(tot/g.weekMin*100))}%"></i></div>`:''}
+   <p class="note" style="margin:8px 0 0">위 숫자는 공부 시간, 아래는 만족도예요</p></div>`;
+}
+function renderWeek(){
+  const wk=S.wk,gl=wkGoals(me,wk),isNow=wk===wkStart(today()),dn=gl.filter(x=>x.d).length;
+  $('#wkbox').innerHTML=`<div class="card">
+   <div class="calh"><button data-wkm="-7" aria-label="지난 주">‹</button><h2 style="font-size:17px">${isNow?'이번 주':wkRange(wk)}</h2><button data-wkm="7" aria-label="다음 주"${isNow?' disabled':''}>›</button></div>
+   <p class="note" style="text-align:center;margin:-4px 0 12px">${wkRange(wk)}${gl.length?` · ${dn}/${gl.length} 달성`:''}</p>
+   ${gl.length?`<div class="bar" style="margin-bottom:12px"><i style="width:${Math.round(dn/gl.length*100)}%"></i></div>`:''}
+   <ul class="plan wkg" id="wgl">${gl.map((x,i)=>`<li class="${x.d?'done':''}"><input type="checkbox" data-wi="${i}"${x.d?' checked':''} aria-label="달성"><input type="text" data-wt="${i}" value="${esc(x.t)}" maxlength="60" aria-label="목표 ${i+1}"><button class="x" data-wdel="${i}" aria-label="삭제">×</button></li>`).join('')}</ul>
+   ${gl.length<20?`<div class="add"><input type="text" id="nwg" placeholder="예: 수학 기출 100문제 풀기" maxlength="60"><button class="go" id="wad">추가</button></div>`:''}
+   ${gl.length?'':'<p class="note" style="margin:10px 0 0">이번 주에 이루고 싶은 것을 적어요. 이루면 체크해요</p>'}
+  </div>${weekDays(me,wk)}`;
+}
+function myWeek(){const wk=S.wk;S.weeks[me]=S.weeks[me]||{};S.weeks[me][wk]={goals:wkGoals(me,wk).map(x=>({...x}))};return S.weeks[me][wk]}
+const wb=$('#wkbox');
+wb.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||!me)return;
+  if(b.dataset.wkm){S.wk=addD(S.wk,+b.dataset.wkm);renderWeek();return}
+  if(b.dataset.wd){S.date=b.dataset.wd;S.view=me;go('record',true);return}
+  const w=myWeek();
+  if(b.id==='wad'){const v=$('#nwg').value.trim();if(!v)return;w.goals.push({t:v,d:false});saveWeek(S.wk);renderWeek();$('#nwg').focus()}
+  else if(b.dataset.wdel!=null){w.goals.splice(+b.dataset.wdel,1);saveWeek(S.wk);renderWeek()}
+});
+wb.addEventListener('change',e=>{
+  const t=e.target;if(!me)return;const w=myWeek();
+  if(t.dataset.wi!=null){w.goals[+t.dataset.wi].d=t.checked;saveWeek(S.wk);renderWeek()}
+  else if(t.dataset.wt!=null){const v=t.value.trim();if(v)w.goals[+t.dataset.wt].t=v;else w.goals.splice(+t.dataset.wt,1);saveWeek(S.wk);renderWeek()}
+});
+wb.addEventListener('keydown',e=>{if(e.target.id==='nwg'&&e.key==='Enter'){e.preventDefault();$('#wad').click()}});
 
 /* ---------- 달력 ---------- */
 function renderCal(box,uid){
