@@ -37,7 +37,18 @@ function dayHTML(uid,d){
   if(!r)return `<p class="note">${j.f.length?`기록이 없어요 · 벌금 ${won(sum(j.f))}`:'이 날은 기록이 없어요'}</p>`;
   return `<dl class="kv"><dt>기상</dt><dd>${esc(r.wake||'—')}</dd><dt>공부</dt><dd>${r.study!=null?hm(r.study):'—'}</dd><dt>한 줄 후기</dt><dd>${esc(r.review||'—')}</dd><dt>벌금</dt><dd class="f">${j.pass?'면제권':j.done?won(sum(j.f)):'판정 전'}</dd></dl>
    ${r.plan.length?`<p style="margin:12px 0 0;font-weight:600">계획 ${r.plan.filter(p=>p.d).length}/${r.plan.length}</p><ul class="plist">${r.plan.map(p=>`<li class="${p.d?'d':''}"><i>${p.d?'✓':''}</i><span>${esc(p.t)}</span></li>`).join('')}</ul>`:''}
+   ${ttCount(r)?`<p style="margin:12px 0 6px;font-weight:600">집중 시간표 · ${hm(ttCount(r)*10)}</p>${ttHTML(r,false)}`:''}
    ${r.photo?`<p style="margin:12px 0 0;font-weight:600">플래너 사진 ${night(r)?(r.photoOk?'· 다 지켰어요 ✓':'· 다 못 지켰어요'):''}</p>${photoBox(uid,d,false)}`:''}`;
+}
+
+/* ---------- 집중 시간표 (7시~새벽 3시, 한 칸 10분) ---------- */
+const TT0=7,TTN=20,ttCount=r=>(r?.tt||'').split('1').length-1;
+function ttHTML(r,edit){
+  const s=r.tt||'';let a=0,b=TTN-1;
+  if(!edit){while(a<b&&!s.slice(a*6,a*6+6).includes('1'))a++;while(b>a&&!s.slice(b*6,b*6+6).includes('1'))b--}
+  let h='';
+  for(let i=a;i<=b;i++){h+=`<b class="tth">${(TT0+i)%24}</b>`;for(let k=0;k<6;k++){const n=i*6+k;h+=`<i class="${s[n]==='1'?'on':''}" data-t="${n}"></i>`}}
+  return `<div class="tt${edit?' ed':''}"${edit?' id="tt"':''}>${h}</div>`;
 }
 
 /* ---------- 플래너 사진 ---------- */
@@ -105,8 +116,10 @@ function renderEd(){
     ${resHTML(me,d)}<div class="navb"><button data-step="1">계획 고치기</button><button class="go" data-step="3">기록 이어하기</button></div><button data-go="home" style="width:100%;margin-top:10px;background:transparent;color:var(--mut)">홈으로</button>`;
   else if(st===3)body=`<p class="kicker">공부 후</p><h2 class="q">오늘 몇 시간 공부했나요?</h2><p class="sub">목표 ${hm(g.studyMin)}</p>
     <div class="tm big2"><input type="number" id="sh" min="0" max="24" value="${sm===''?'':Math.floor(sm/60)}" aria-label="시간" inputmode="numeric"><span>시간</span><input type="number" id="smm" min="0" max="59" step="5" value="${sm===''?'':sm%60}" aria-label="분" inputmode="numeric"><span>분</span></div>
-    <div class="chips"><button data-add="30">+30분</button><button data-add="60">+1시간</button><button data-add="120">+2시간</button></div>
-    ${r.study!=null?`<div class="bar" style="margin-top:16px"><i style="width:${Math.min(100,Math.round(r.study/(g.studyMin||1)*100))}%"></i></div><span class="note">목표의 ${Math.round(r.study/(g.studyMin||1)*100)}%</span>`:''}${nav(2,4)}`;
+    ${r.study!=null?`<div class="bar" style="margin-top:16px"><i style="width:${Math.min(100,Math.round(r.study/(g.studyMin||1)*100))}%"></i></div><span class="note">목표의 ${Math.round(r.study/(g.studyMin||1)*100)}%</span>`:''}
+    <div class="tthd"><b>집중 시간표</b>${ttCount(r)?'<button id="ttclr">다 지우기</button>':''}</div>
+    <p class="note" style="margin:0 0 8px">집중한 시간을 칸에 칠해요 · 한 칸 10분 · 칠한 만큼 공부 시간이 자동으로 들어가요</p>
+    ${ttHTML(r,true)}${nav(2,4)}`;
   else if(st===4)body=`<p class="kicker">공부 후</p><h2 class="q">계획은 다 지켰나요?</h2><p class="sub">${r.plan.length||r.photo?`지킨 것을 눌러 체크해요${r.plan.length?` · ${done}/${r.plan.length}`:''}`:'오늘 세운 계획이 없어요'}</p>
     <ul class="plan chk" id="pl">${r.plan.map((p,i)=>`<li class="${p.d?'done':''}"><label><input type="checkbox" data-i="${i}"${p.d?' checked':''}><span>${esc(p.t)}</span></label></li>`).join('')}</ul>
     ${r.photo?`${photoBox(me,d,false)}<ul class="plan chk"><li class="${r.photoOk?'done':''}"><label><input type="checkbox" id="pok"${r.photoOk?' checked':''}><span>플래너 사진의 계획을 다 지켰어요</span></label></li></ul>`:''}${nav(3,5)}`;
@@ -144,9 +157,26 @@ ed.addEventListener('click',e=>{
   else if(b.id==='ad'){const v=$('#np').value.trim();if(!v)return;r.plan.push({t:v,d:false});changed();$('#np').focus()}
   else if(b.dataset.del!=null){r.plan.splice(+b.dataset.del,1);changed()}
   else if(b.dataset.add){r.study=(r.study||0)+ +b.dataset.add;changed()}
+  else if(b.id==='ttclr'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='한 번 더 누르면 지워요';return}r.tt='';r.study=null;changed()}
   else if(b.dataset.mood){r.review=b.dataset.mood;changed()}
   else if(b.id==='phdel'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='한 번 더 누르면 지워요';return}delPhoto()}
 });
+/* 시간표 칠하기: 누르고 끌면 여러 칸을 한 번에 칠하거나 지워요 */
+let paint=null;
+ed.addEventListener('pointerdown',e=>{
+  const c=e.target.closest('#tt i');if(!c||!editable())return;e.preventDefault();
+  paint={on:!c.classList.contains('on'),moved:false};c.classList.toggle('on',paint.on);
+});
+addEventListener('pointermove',e=>{
+  if(!paint)return;const c=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('#tt i');
+  if(c){c.classList.toggle('on',paint.on);paint.moved=true}
+});
+function endPaint(){
+  if(!paint)return;paint=null;const r=myRec(),cells=[...document.querySelectorAll('#tt i')];
+  r.tt=cells.map(c=>c.classList.contains('on')?'1':'0').join('').replace(/0+$/,'');
+  const n=ttCount(r);r.study=n?n*10:null;changed();
+}
+addEventListener('pointerup',endPaint);addEventListener('pointercancel',endPaint);
 ed.addEventListener('keydown',e=>{if(e.target.id==='np'&&e.key==='Enter'){e.preventDefault();$('#ad').click()}});
 
 /* ---------- 달력 ---------- */

@@ -232,3 +232,13 @@ input.big{font-size:28px;min-height:68px;text-align:center;font-weight:700}
 .rqb{display:flex;gap:6px;flex:none}
 .rqb button{min-height:40px;padding:0 14px}
 .rqx{flex:none;min-height:36px;padding:0 14px;font-size:14px}
+
+.tthd{display:flex;align-items:center;justify-content:space-between;margin:20px 0 4px}
+.tthd b{font-size:16px}.tthd button{min-height:34px;font-size:13px;color:var(--mut);background:transparent}
+.tt{display:grid;grid-template-columns:30px repeat(6,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card,transparent);user-select:none;-webkit-user-select:none}
+.tt .tth{font-size:12px;font-weight:600;color:var(--mut);display:grid;place-items:center;border-top:1px solid var(--line);background:var(--soft)}
+.tt i{height:22px;border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.tt i:nth-child(7n+5){border-left-style:dashed}
+.tt.ed i{height:28px;cursor:pointer;touch-action:none}
+.tt b:first-child,.tt b:first-child~i:nth-child(-n+7){border-top:0}
+.tt i.on{background:var(--btn)}
